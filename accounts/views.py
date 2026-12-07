@@ -28,7 +28,8 @@ logger = logging.getLogger(__name__)
 
 
 def get_lockout_key(email: str, ip: str) -> str:
-    return f'auth_lockout:{email}:{ip}'
+    digest = hashlib.sha256(f'{email}:{ip}'.encode('utf-8')).hexdigest()
+    return f'auth_lockout:{digest}'
 
 
 def _login_failed_attempts(request, email: str):
@@ -38,9 +39,12 @@ def _login_failed_attempts(request, email: str):
 
 def _record_login_failure(request, email: str):
     key = get_lockout_key(email, request.META.get('REMOTE_ADDR', 'unknown'))
-    attempts = cache.get(key, 0) + 1
-    cache.set(key, attempts, timeout=60 * 15)
-    return attempts
+    cache.add(key, 0, timeout=60 * 15)
+    try:
+        return cache.incr(key)
+    except ValueError:
+        cache.add(key, 1, timeout=60 * 15)
+        return 1
 
 
 def _clear_login_failure(request, email: str):
@@ -155,8 +159,7 @@ def verify_email(request, user_id, token):
         or not secrets.compare_digest(verification.code_hash, supplied_hash)
     ):
         messages.error(request, "Посилання недійсне або прострочене. Запросіть новий лист.")
-        if user and not user.email_verified_at:
-            request.session["pending_email_verification_user_id"] = user.pk
+        if user and request.session.get("pending_email_verification_user_id") == user.pk and not user.email_verified_at:
             return redirect("accounts:verification_pending")
         return redirect("accounts:login")
 
@@ -183,7 +186,7 @@ def register_view(request):
                 return render(request, 'accounts/register.html', {'form': form})
             with transaction.atomic():
                 existing = User.objects.filter(email__iexact=email).first()
-                if existing and existing.is_active:
+                if existing and (existing.is_active or existing.email_verified_at or existing.is_staff or existing.is_superuser or existing.role != User.Role.STUDENT or existing.additional_roles):
                     form.add_error('email', 'Користувач з такою поштою вже існує.')
                     return render(request, 'accounts/register.html', {'form': form})
                 user = existing or User(email=email)
@@ -284,6 +287,9 @@ def request_password_reset(request):
     if request.method == 'POST':
         email = normalize_email(request.POST.get('email'))
         user = User.objects.filter(email__iexact=email).first()
+        if user and (user.email.casefold() == PRIMARY_ADMIN_EMAIL or user.is_staff or user.is_superuser or user.role != User.Role.STUDENT or user.additional_roles):
+            messages.error(request, 'Скидання паролів службових облікових записів доступне лише адміністратору через захищену консоль.')
+            return redirect('accounts:reset_request')
         if user:
             temp_password = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789') for _ in range(12))
             with transaction.atomic():
@@ -300,7 +306,7 @@ def request_password_reset(request):
 
 @login_required
 def profile_view(request):
-    form = PasswordChangeForm(request.POST or None)
+    form = PasswordChangeForm(request.POST or None, user=request.user)
     if request.method == 'POST' and form.is_valid():
         request.user.set_password(form.cleaned_data['new_password'])
         request.user.must_change_password = False
