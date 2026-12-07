@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 
 from django import forms
-from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.forms import AuthenticationForm
 
 from .models import User
@@ -15,6 +15,7 @@ class RegistrationForm(forms.Form):
     password = forms.CharField(
         widget=forms.PasswordInput(),
         min_length=8,
+        max_length=128,
         label='Пароль',
     )
     display_name = forms.CharField(max_length=120, label='Ім’я')
@@ -27,6 +28,16 @@ class RegistrationForm(forms.Form):
         if User.objects.filter(email__iexact=email, is_active=True).exists():
             raise forms.ValidationError('Користувач з такою поштою вже існує.')
         return email
+
+    def clean(self):
+        data = super().clean()
+        if data.get('password'):
+            candidate = User(email=data.get('email', ''), display_name=data.get('display_name', ''))
+            try:
+                validate_password(data['password'], candidate)
+            except forms.ValidationError as exc:
+                self.add_error('password', exc)
+        return data
 
     def clean_school_class(self):
         value = self.cleaned_data['school_class'].replace(' ', '')
@@ -51,21 +62,17 @@ class EmailAuthenticationForm(AuthenticationForm):
         self.fields['username'].widget.attrs.update({'autocomplete': 'email'})
         self.fields['password'].widget.attrs.update({'autocomplete': 'current-password'})
 
-    def clean(self):
-        cleaned_data = super().clean()
-        username = normalize_email(cleaned_data.get('username'))
-        password = cleaned_data.get('password')
-        if username and password:
-            self.cleaned_data['username'] = username
-            self.user_cache = authenticate(self.request, username=username, password=password)
-            if self.user_cache is None:
-                raise forms.ValidationError(self.error_messages['invalid_login'], code='invalid_login')
-        return cleaned_data
+    def clean_username(self):
+        return normalize_email(self.cleaned_data['username'])
 
 
 class PasswordChangeForm(forms.Form):
-    new_password = forms.CharField(widget=forms.PasswordInput, min_length=8, label='Новий пароль')
-    new_password_confirm = forms.CharField(widget=forms.PasswordInput, min_length=8, label='Підтвердження нового пароля')
+    new_password = forms.CharField(widget=forms.PasswordInput, min_length=8, max_length=128, label='Новий пароль')
+    new_password_confirm = forms.CharField(widget=forms.PasswordInput, min_length=8, max_length=128, label='Підтвердження нового пароля')
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
 
     def clean(self):
         data = super().clean()
@@ -73,4 +80,9 @@ class PasswordChangeForm(forms.Form):
         confirm = data.get('new_password_confirm')
         if new_password and confirm and new_password != confirm:
             self.add_error('new_password_confirm', 'Паролі не співпадають.')
+        if new_password:
+            try:
+                validate_password(new_password, self.user)
+            except forms.ValidationError as exc:
+                self.add_error('new_password', exc)
         return data
