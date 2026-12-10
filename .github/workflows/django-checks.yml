@@ -27,5 +27,83 @@ jobs:
         run: python manage.py check
       - name: Check migrations
         run: python manage.py makemigrations --check --dry-run
+      - name: Collect static files
+        run: python manage.py collectstatic --noinput
       - name: Run tests
         run: python manage.py test
+
+  postgres-load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: benchmark
+          POSTGRES_PASSWORD: benchmark-ci-only
+          POSTGRES_DB: parlament_loadtest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U benchmark -d parlament_loadtest"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SECRET_KEY: ci-only-test-key-for-isolated-synthetic-data-never-production
+      DEBUG: "True"
+      ENV: dev
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DATABASE_URL: postgresql://benchmark:benchmark-ci-only@127.0.0.1:5432/parlament_loadtest
+      DB_SSL_REQUIRE: "False"
+      REDIS_URL: redis://127.0.0.1:6379/0
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Prepare static files
+        run: python manage.py collectstatic --noinput
+      - name: PostgreSQL regression tests
+        run: python manage.py test
+      - name: Prepare empty synthetic database
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_commissions
+      - name: Authenticated load and concurrent voting
+        env:
+          ENV: ci-load
+        run: |
+          set -euo pipefail
+          sessions="$(mktemp)"
+          trap 'rm -f "$sessions"; if [ -n "${server:-}" ]; then kill "$server" 2>/dev/null || true; fi' EXIT
+          python scripts/ci_load_test.py seed "$sessions"
+          gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --threads 4 --backlog 1024 --timeout 90 > "$RUNNER_TEMP/gunicorn-synthetic.log" 2>&1 &
+          server=$!
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8000/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS --max-time 10 http://127.0.0.1:8000/ > /dev/null
+          python scripts/ci_load_test.py run "$sessions"
+      - name: Upload synthetic benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-postgres-benchmark
+          path: benchmark-results.json
+          if-no-files-found: warn
+          retention-days: 30

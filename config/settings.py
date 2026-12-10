@@ -41,6 +41,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.middleware.RequirePasswordChangeMiddleware',
     'analytics.middleware.PageViewMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -71,10 +72,11 @@ DATABASE_URL = os.getenv('DATABASE_URL')
 if DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.config(
-            conn_max_age=600,
-            ssl_require=True,
+            conn_max_age=int(os.getenv('DB_CONN_MAX_AGE', '60')),
+            ssl_require=os.getenv('DB_SSL_REQUIRE', 'True').lower() in {'1', 'true', 'yes'},
         )
     }
+    DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 else:
     DATABASES = {
         'default': {
@@ -86,6 +88,8 @@ else:
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 8}},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator', 'OPTIONS': {'user_attributes': ['email', 'display_name']}},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
@@ -106,9 +110,22 @@ STORAGES = {
 }
 
 ALLOWED_EMAIL_DOMAIN = os.getenv('ALLOWED_EMAIL_DOMAIN', 'khul.ukr.education')
-ENV = os.getenv('ENV', 'dev').strip().lower()
-if ENV == 'prod' and DEBUG:
-    raise ImproperlyConfigured('DEBUG must be False when ENV=prod.')
+ENV = os.getenv('ENV', 'prod' if os.getenv('RENDER') else 'dev').strip().lower()
+if ENV == 'prod':
+    if DEBUG:
+        raise ImproperlyConfigured('DEBUG must be False when ENV=prod.')
+    if not DATABASE_URL or DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
+        raise ImproperlyConfigured('Production requires a PostgreSQL DATABASE_URL.')
+    if os.getenv('DB_SSL_REQUIRE', 'True').lower() not in {'1', 'true', 'yes'}:
+        raise ImproperlyConfigured('Production database encryption must not be disabled.')
+    if '*' in ALLOWED_HOSTS:
+        raise ImproperlyConfigured('Production requires explicit ALLOWED_HOSTS.')
+
+# A shared cache is necessary for consistent throttling across workers.
+# Keep local development and existing deployments usable until Redis is configured.
+REDIS_URL = os.getenv('REDIS_URL', '').strip()
+if REDIS_URL:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': REDIS_URL}}
 TOTAL_STUDENTS = int(os.getenv('TOTAL_STUDENTS', '0'))
 
 if ENV == 'prod' and not DEBUG:
@@ -118,7 +135,11 @@ if ENV == 'prod' and not DEBUG:
     SECURE_HSTS_SECONDS = 31_536_000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = False
     SECURE_HSTS_PRELOAD = False
-    SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+    SECURE_REFERRER_POLICY = 'same-origin'
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    CSRF_COOKIE_SAMESITE = 'Lax'
+    X_FRAME_OPTIONS = 'DENY'
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True

@@ -11,7 +11,7 @@ from .models import PageView
 class PageViewMiddleware:
     """Record successful HTML visits without storing IP addresses or user agents."""
 
-    EXCLUDED_PREFIXES = ('/static/', '/media/', '/admin/', '/analytics/')
+    EXCLUDED_PREFIXES = ('/static/', '/media/', '/admin/', '/analytics/', '/accounts/', '/appeals/', '/kanban/', '/moderation/')
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -20,7 +20,7 @@ class PageViewMiddleware:
         response = self.get_response(request)
         if (
             request.method != 'GET'
-            or response.status_code >= 400
+            or response.status_code != 200
             or any(request.path.startswith(prefix) for prefix in self.EXCLUDED_PREFIXES)
             or request.path in ('/favicon.ico', '/robots.txt')
             or 'text/html' not in response.get('Content-Type', '')
@@ -34,7 +34,7 @@ class PageViewMiddleware:
 
         try:
             PageView.objects.create(
-                path=request.path[:255],
+                path=(request.resolver_match.view_name if request.resolver_match else request.path)[:255],
                 visitor_key=visitor_key,
                 user=request.user if getattr(request, 'user', None) and request.user.is_authenticated else None,
             )
