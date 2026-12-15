@@ -310,15 +310,39 @@ class RoleManagementTests(TestCase):
         self.assertFalse(self.student.is_superuser)
         self.assertTrue(AuditLog.objects.filter(action='role_changed', user=self.student).exists())
 
-    def test_primary_admin_cannot_change_own_role(self):
+    def test_primary_admin_can_change_own_roles_without_losing_admin_privileges(self):
+        self.admin.is_staff = True
+        self.admin.is_superuser = True
+        self.admin.save(update_fields=['is_staff', 'is_superuser'])
         self.client.force_login(self.admin)
+        self.assertContains(self.client.get('/accounts/roles/'), 'Мої ролі')
         response = self.client.post('/accounts/roles/', {
-            'user_id': self.admin.pk,
-            'role': User.Role.STUDENT,
+            'user_id': self.admin.pk, 'roles': [User.Role.STUDENT, User.Role.MODERATOR],
         })
         self.assertEqual(response.status_code, 302)
         self.admin.refresh_from_db()
+        self.assertEqual(self.admin.role, User.Role.STUDENT)
+        self.assertEqual(self.admin.additional_roles, [User.Role.MODERATOR])
+        self.assertTrue(self.admin.is_staff)
+        self.assertTrue(self.admin.is_superuser)
+        self.assertEqual(self.client.get('/accounts/roles/').status_code, 200)
+        self.assertTrue(AuditLog.objects.filter(action='role_changed', user=self.admin).exists())
+
+    def test_other_user_cannot_assign_own_roles(self):
+        self.client.force_login(self.student)
+        response = self.client.post('/accounts/roles/', {
+            'user_id': self.student.pk, 'roles': [User.Role.SECRETARY],
+        })
+        self.assertEqual(response.status_code, 403)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.role, User.Role.STUDENT)
+
+    def test_invalid_self_role_does_not_change_privileges(self):
+        self.client.force_login(self.admin)
+        self.client.post('/accounts/roles/', {'user_id': self.admin.pk, 'roles': ['superuser']})
+        self.admin.refresh_from_db()
         self.assertEqual(self.admin.role, User.Role.SECRETARY)
+        self.assertFalse(self.admin.is_superuser)
 
     def test_primary_admin_can_assign_moderator_role(self):
         self.client.force_login(self.admin)

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.views.decorators.http import require_http_methods
 from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
@@ -151,8 +153,7 @@ def idea_detail(request, pk):
 
 @login_required
 def event_create(request, pk):
-    if not request.user.has_role(*PARLIAMENT_ROLES):
-        from django.core.exceptions import PermissionDenied
+    if not can_edit_events(request.user):
         raise PermissionDenied
 
     idea = get_object_or_404(Idea, pk=pk)
@@ -177,22 +178,34 @@ def event_create(request, pk):
     return render(request, 'ideas/event_create.html', {'form': form, 'idea': idea})
 
 
+def can_delete_events(user):
+    return bool(user.is_authenticated and user.is_active and
+                not user.is_temporarily_restricted and
+                user.email.casefold() == PRIMARY_ADMIN_EMAIL.casefold())
+
+
+def can_edit_events(user):
+    return can_delete_events(user) or bool(
+        user.is_authenticated and user.is_active and
+        not user.is_temporarily_restricted and user.has_role(*PARLIAMENT_ROLES)
+    )
+
+
 def event_list(request):
     now = timezone.now()
     upcoming = Event.objects.filter(starts_at__gte=now).select_related('created_by', 'source_idea')
     past = Event.objects.filter(starts_at__lt=now).select_related('created_by', 'source_idea').order_by('-starts_at')
-    return render(request, 'ideas/events.html', {'upcoming_events': upcoming, 'past_events': past})
+    return render(request, 'ideas/events.html', {'upcoming_events': upcoming, 'past_events': past, 'can_delete_events': can_delete_events(request.user), 'can_edit_events': can_edit_events(request.user)})
 
 
 def event_detail(request, pk):
     event = get_object_or_404(Event.objects.select_related('created_by', 'source_idea'), pk=pk)
-    return render(request, 'ideas/event_detail.html', {'event': event, **feed_context(request.user, event)})
+    return render(request, 'ideas/event_detail.html', {'event': event, 'can_delete_events': can_delete_events(request.user), 'can_edit_events': can_edit_events(request.user), **feed_context(request.user, event)})
 
 
 @login_required
 def event_edit(request, pk):
-    if not request.user.has_role(*PARLIAMENT_ROLES):
-        from django.core.exceptions import PermissionDenied
+    if not can_edit_events(request.user):
         raise PermissionDenied
     event = get_object_or_404(Event, pk=pk)
     if request.method == 'POST':
@@ -204,6 +217,27 @@ def event_edit(request, pk):
     else:
         form = EventCreateForm(instance=event)
     return render(request, 'ideas/event_edit.html', {'form': form, 'event': event})
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def event_delete(request, pk):
+    if not can_delete_events(request.user):
+        raise PermissionDenied
+    if request.method == 'POST':
+        if request.POST.get('confirm') != 'yes':
+            messages.error(request, 'Підтвердьте видалення події.')
+            return redirect('ideas:event_delete', pk=pk)
+        with transaction.atomic():
+            event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
+            AuditLog.objects.create(action='event_deleted', user=request.user,
+                                    details=f'event_id={event.pk}')
+            # Linked publications and the original idea are retained by SET_NULL.
+            event.delete()
+        messages.success(request, 'Подію видалено. Пов’язані ідеї та публікації збережено.')
+        return redirect('ideas:events')
+    event = get_object_or_404(Event, pk=pk)
+    return render(request, 'ideas/event_delete.html', {'event': event})
 
 
 @login_required

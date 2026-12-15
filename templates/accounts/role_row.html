@@ -1,0 +1,6 @@
+        <form method="post" class="role-row">
+          {% csrf_token %}<input type="hidden" name="user_id" value="{{ person.pk }}">
+          <div class="role-person"><span class="role-avatar" aria-hidden="true">{{ person.display_name|default:person.email|slice:":1"|upper }}</span><div class="role-person-text"><strong>{{ person.display_name|default:person.email }}</strong><div class="meta">{{ person.email }}{% if person.grade %} · {{ person.grade }}{{ person.class_letter }} клас{% endif %}</div></div></div>
+          <div class="role-select-label"><span class="meta">{% if own_account %}Мої ролі{% else %}Ролі користувача{% endif %}</span><div class="role-checkboxes">{% for value,label in role_choices %}<label><input type="checkbox" name="roles" value="{{ value }}" {% if person.role == value or value in person.additional_roles %}checked{% endif %}>{{ label }}</label>{% endfor %}</div></div>
+          <button class="btn" type="submit">{% if own_account %}Зберегти мої ролі{% else %}Зберегти{% endif %}</button>
+        </form>

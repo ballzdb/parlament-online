@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Видалити подію | Парламент.Online{% endblock %}
+{% block content %}
+<div class="feed-detail">
+  <a href="{% url 'ideas:event_detail' event.pk %}">← До події</a>
+  <section class="card feed-article">
+    <p class="eyebrow">КЕРУВАННЯ ПОДІЯМИ</p>
+    <h1>Видалити подію?</h1>
+    <div class="feed-notice"><strong>{{ event.title }}</strong><p>{{ event.starts_at|date:'d.m.Y H:i' }}</p></div>
+    <p>Запис зникне з календаря, архіву та головної сторінки. Пов’язані ідеї, звіти, публікації та фотографії залишаться у стрічці.</p>
+    <p><strong>Цю дію не можна скасувати.</strong></p>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="confirm" value="yes">
+      <div class="feed-actions"><a class="btn secondary" href="{% url 'ideas:event_detail' event.pk %}">Скасувати</a><button class="btn event-danger" type="submit">Так, видалити подію</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

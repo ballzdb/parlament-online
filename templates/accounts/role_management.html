@@ -1,17 +1,16 @@
 {% extends 'base.html' %}
 {% block title %}Керування ролями | Парламент.Online{% endblock %}
 {% block content %}
-  <div class="page-heading"><div><p class="eyebrow">АДМІНІСТРУВАННЯ</p><h1>Керування ролями</h1><p class="meta">Призначати ролі може лише адміністратор. Обліковий запис адміністратора захищений від змін.</p></div></div>
+  <div class="page-heading"><div><p class="eyebrow">АДМІНІСТРУВАННЯ</p><h1>Керування ролями</h1><p class="meta">Призначати ролі може лише головний адміністратор. Можна обрати кілька ролей одночасно.</p></div></div>
+  <section class="card role-panel self-role-panel">
+    <div class="role-panel-heading"><div><p class="eyebrow">ВАШ ОБЛІКОВИЙ ЗАПИС</p><h2>Мої ролі</h2><p class="meta">Змінюйте власні ролі на платформі. Права головного адміністратора залишаються незмінними.</p></div></div>
+    {% include 'accounts/role_row.html' with person=primary_admin own_account=True %}
+  </section>
   <section class="card role-panel">
     <div class="role-panel-heading"><div><h2>Облікові записи</h2><p class="meta">Зміни застосовуються після натискання кнопки збереження.</p></div><span class="role-count">{{ users|length }}</span></div>
     <div class="role-list">
       {% for person in users %}
-        <form method="post" class="role-row">
-          {% csrf_token %}<input type="hidden" name="user_id" value="{{ person.pk }}">
-          <div class="role-person"><span class="role-avatar" aria-hidden="true">{{ person.display_name|default:person.email|slice:":1"|upper }}</span><div class="role-person-text"><strong>{{ person.display_name|default:person.email }}</strong><div class="meta">{{ person.email }}{% if person.grade %} · {{ person.grade }}{{ person.class_letter }} клас{% endif %}</div></div></div>
-          <div class="role-select-label"><span class="meta">Ролі користувача</span><div class="role-checkboxes">{% for value,label in role_choices %}<label><input type="checkbox" name="roles" value="{{ value }}" {% if person.role == value or value in person.additional_roles %}checked{% endif %}>{{ label }}</label>{% endfor %}</div></div>
-          <button class="btn" type="submit">Зберегти</button>
-        </form>
+        {% include 'accounts/role_row.html' with person=person %}
       {% empty %}<div class="empty-state">Поки немає зареєстрованих користувачів.</div>{% endfor %}
     </div>
   </section>

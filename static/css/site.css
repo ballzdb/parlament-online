@@ -884,3 +884,9 @@ a, button { -webkit-tap-highlight-color: rgba(23,75,131,.12); }
 .feed-pagination { display:flex; justify-content:center; align-items:center; gap:1rem; background:transparent; padding:1rem; color:var(--text); }
 .feed-pagination a { color:var(--accent); }
 @media(max-width:600px) { .feed-grid { grid-template-columns:1fr; } .feed-actions .btn { max-width:100%; white-space:normal; } }
+
+.self-role-panel { margin-bottom:1.25rem; border-left:4px solid var(--accent); }
+.event-admin-actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:.8rem; }
+.event-admin-actions .btn { font-size:.85rem; padding:.5rem .75rem; }
+.btn.event-danger { color:#a32626; background:#fff5f5; border:1px solid #e2b4b4; box-shadow:none; }
+.btn.event-danger:hover { background:#a32626; color:white; }
