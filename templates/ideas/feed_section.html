@@ -1,0 +1,17 @@
+<section class="home-section parliament-feed" aria-label="Життя парламенту">
+  <div class="feed-heading">
+    <div><p class="eyebrow">КАРАЗІНЦІ NEXT · {{ event|yesno:"ЗВІТИ ПРО ПОДІЮ,ЖИТТЯ ПАРЛАМЕНТУ" }}</p><h2>{% if event %}Публікації про подію{% else %}Що нового в парламенті{% endif %}</h2></div>
+    {% if feed_can_read %}<a href="{% url 'ideas:feed' %}">Уся стрічка →</a>{% endif %}
+  </div>
+  {% if feed_can_read %}
+    {% if feed_can_write or feed_can_review %}<div class="feed-actions">
+      {% if feed_can_write %}<a class="btn" href="{% url 'ideas:feed_create' %}{% if event %}?event={{ event.pk }}{% endif %}">＋ Нова публікація</a>{% endif %}
+      <a class="btn secondary" href="{% url 'ideas:feed_manage' %}">{% if feed_can_review %}Керування та модерація{% else %}Мої публікації{% endif %}</a>
+    </div>{% endif %}
+    <div class="feed-grid">
+      {% for post in feed_posts %}{% include 'ideas/feed_card.html' %}{% empty %}<div class="empty-state">Публікацій поки немає. Новини та фотозвіти з’являться після перевірки.</div>{% endfor %}
+    </div>
+  {% else %}
+    <div class="card feed-gate"><div><h3>Новини, звіти та фотографії</h3><p>Матеріали парламенту доступні учням із підтвердженим обліковим записом ліцею.</p></div>{% if not user.is_authenticated %}<a class="btn" href="{% url 'accounts:login' %}">Увійти до стрічки</a>{% endif %}</div>
+  {% endif %}
+</section>

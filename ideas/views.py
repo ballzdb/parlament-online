@@ -14,6 +14,7 @@ from accounts.models import AuditLog, Commission, PRIMARY_ADMIN_EMAIL, User
 from appeals.models import Appeal
 from .forms import EventCreateForm, IdeaForm, IdeaStatusForm
 from .models import Event, Idea, IdeaVote
+from .feed_views import feed_context
 from moderation.models import ModerationEntry
 
 
@@ -40,6 +41,7 @@ def home(request):
             'appeal_count': Appeal.objects.filter(visibility=Appeal.Visibility.PUBLIC).count(),
         },
     }
+    context.update(feed_context(request.user))
     return render(request, 'home.html', context)
 
 
@@ -184,7 +186,7 @@ def event_list(request):
 
 def event_detail(request, pk):
     event = get_object_or_404(Event.objects.select_related('created_by', 'source_idea'), pk=pk)
-    return render(request, 'ideas/event_detail.html', {'event': event})
+    return render(request, 'ideas/event_detail.html', {'event': event, **feed_context(request.user, event)})
 
 
 @login_required

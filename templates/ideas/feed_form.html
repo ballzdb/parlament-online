@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Публікація | Парламент.Online{% endblock %}
+{% block content %}
+<div class="feed-detail">
+  <a href="{% url 'ideas:feed_manage' %}">← До керування</a>
+  <section class="card feed-article"><p class="eyebrow">КАРАЗІНЦІ NEXT</p><h1>{% if post.pk %}Редагувати публікацію{% else %}Нова публікація{% endif %}</h1>
+    <p class="meta">Матеріал з’явиться у стрічці після перевірки іншим уповноваженим користувачем. Фото доступні лише авторизованим учням після публікації.</p>
+    <form method="post" enctype="multipart/form-data" class="feed-form">{% csrf_token %}
+      {{ form.non_field_errors }}{% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+      {% for field in form.visible_fields %}
+        {% if field.name == 'photo_1' %}<div class="feed-notice"><strong>Фотографії</strong><p>До 3 фото JPEG, PNG або WebP, до 4 МБ кожне. Зображення стискаються; метадані та GPS видаляються. Нові фото замінюють усі попередні.</p></div>{% endif %}
+        <div {% if field.field.widget.input_type == 'checkbox' %}class="feed-check"{% endif %}>{% if field.field.widget.input_type == 'checkbox' %}{{ field }} {{ field.label_tag }}{% else %}{{ field.label_tag }}{{ field }}{% endif %}{{ field.errors }}{% if field.help_text %}<small class="helptext">{{ field.help_text }}</small>{% endif %}</div>
+      {% endfor %}
+      {% if post.pk %}<p class="meta">Поточні фото: {{ post.photos.count }}. Після збереження публікація знову пройде перевірку.</p>{% endif %}
+      <div class="feed-actions"><button class="btn" type="submit">Надіслати на модерацію</button><a class="btn secondary" href="{% url 'ideas:feed_manage' %}">Скасувати</a></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

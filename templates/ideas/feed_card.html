@@ -1,0 +1,13 @@
+<article class="card feed-card">
+  <div class="feed-card-copy">
+    <div class="feed-meta"><span class="feed-kind">{{ post.get_kind_display }}</span><span>{{ post.published_at|default:post.created_at|date:'d.m.Y' }}</span>{% if manage %}<strong>{{ post.get_status_display }}</strong>{% endif %}</div>
+    <h3><a href="{% url 'ideas:feed_detail' post.pk %}">{{ post.title }}</a></h3>
+    {% if post.event %}<a class="feed-event" href="{% url 'ideas:event_detail' post.event.pk %}">Подія: {{ post.event.title }}</a>{% endif %}
+    <p>{{ post.body|truncatechars:230 }}</p>
+  </div>
+  {% with photo=post.photos.all.0 %}{% if photo %}<a class="feed-cover" href="{% url 'ideas:feed_detail' post.pk %}" aria-label="Переглянути публікацію: {{ post.title }}"><img src="{% url 'ideas:feed_photo' photo.pk %}" alt="Фото до публікації {{ post.title }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></a>{% endif %}{% endwith %}
+  <div class="feed-card-bottom">
+    <span class="meta">{% if post.photos.all %}Фото: {{ post.photos.all|length }}{% endif %}{% if post.video_url %} · Відео{% endif %}{% if post.link_url %} · Посилання{% endif %}</span>
+    <a href="{% url 'ideas:feed_detail' post.pk %}">Читати →</a>
+  </div>
+</article>
