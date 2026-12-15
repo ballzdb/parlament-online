@@ -17,6 +17,7 @@
             {% if event.description %}<p>{{ event.description|truncatewords:45 }}</p>{% endif %}
             <div class="event-card-meta"><span>Організатор: {{ event.organiser|default:'Не вказано' }}</span>{% if event.participating_classes %}<span>Класи: {{ event.participating_classes }}</span>{% endif %}</div>
             <a class="event-more" href="{% url 'ideas:event_detail' event.pk %}">Деталі події →</a>
+            {% include "ideas/event_actions.html" %}
           </div>
           {% if event.image_url %}<img class="event-card-image" src="{{ event.image_url }}" alt="Зображення події: {{ event.title }}" loading="lazy" referrerpolicy="no-referrer">{% endif %}
         </article>
@@ -38,6 +39,7 @@
             {% if event.participant_count != None %}<span class="participant-count">{{ event.participant_count }} учасників</span>{% endif %}
           </div>
           <a class="event-more" href="{% url 'ideas:event_detail' event.pk %}">Переглянути підсумок →</a>
+          {% include "ideas/event_actions.html" %}
         </article>
       {% empty %}<div class="empty-state">Проведених заходів поки немає. Після перших подій вони з’являться тут.</div>{% endfor %}
     </div>

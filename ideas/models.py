@@ -72,3 +72,46 @@ class Event(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+class ParliamentPost(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'На модерації'
+        PUBLISHED = 'published', 'Опубліковано'
+        REJECTED = 'rejected', 'Потребує змін'
+
+    class Kind(models.TextChoices):
+        NEWS = 'news', 'Новина'
+        REPORT = 'report', 'Звіт'
+        ANNOUNCEMENT = 'announcement', 'Оголошення'
+
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='parliament_posts')
+    event = models.ForeignKey(Event, on_delete=models.SET_NULL, null=True, blank=True, related_name='parliament_posts')
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.NEWS)
+    title = models.CharField(max_length=150)
+    body = models.TextField(max_length=4000)
+    video_url = models.URLField(blank=True, max_length=500)
+    link_url = models.URLField(blank=True, max_length=500)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
+    revision = models.PositiveIntegerField(default=1)
+    review_note = models.TextField(blank=True, max_length=500)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_parliament_posts')
+    published_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-published_at', '-pk']
+
+    def __str__(self):
+        return self.title
+
+
+class ParliamentPhoto(models.Model):
+    post = models.ForeignKey(ParliamentPost, on_delete=models.CASCADE, related_name='photos')
+    data = models.BinaryField(editable=False)
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ['pk']

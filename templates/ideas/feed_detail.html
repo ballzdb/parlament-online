@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}{{ post.title }} | Парламент.Online{% endblock %}
+{% block content %}
+<div class="feed-detail">
+  <a href="{% url 'ideas:feed' %}">← До стрічки</a>
+  <article class="card feed-article">
+    <div class="feed-meta"><span class="feed-kind">{{ post.get_kind_display }}</span><span>{{ post.published_at|default:post.created_at|date:'d.m.Y H:i' }}</span></div>
+    <h1>{{ post.title }}</h1>
+    <p class="meta">Учнівський парламент · Каразінці NEXT</p>
+    {% if post.event %}<a class="feed-event" href="{% url 'ideas:event_detail' post.event.pk %}">Пов’язана подія: {{ post.event.title }} →</a>{% endif %}
+    {% if post.status != 'published' %}<p class="feed-notice"><strong>{{ post.get_status_display }}</strong>. Видно лише автору та уповноваженим модераторам.{% if post.review_note %} {{ post.review_note }}{% endif %}</p>{% endif %}
+    <div class="feed-body">{{ post.body|linebreaksbr }}</div>
+    {% if post.photos.all %}<div class="feed-gallery">{% for photo in post.photos.all %}<a href="{% url 'ideas:feed_photo' photo.pk %}" target="_blank" rel="noopener noreferrer"><img src="{% url 'ideas:feed_photo' photo.pk %}" alt="Фото {{ forloop.counter }} до публікації {{ post.title }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+    {% if post.video_url or post.link_url %}<div class="feed-actions">
+      {% if post.video_url %}<a class="btn" href="{{ post.video_url }}" target="_blank" rel="noopener noreferrer nofollow">▶ Переглянути відео ↗</a>{% endif %}
+      {% if post.link_url %}<a class="btn secondary" href="{{ post.link_url }}" target="_blank" rel="noopener noreferrer nofollow">Додаткові матеріали ↗</a>{% endif %}
+    </div><p class="meta">Зовнішні матеріали відкриваються в новій вкладці.</p>{% endif %}
+    {% if can_edit %}<p><a class="btn secondary" href="{% url 'ideas:feed_edit' post.pk %}">Редагувати</a></p>{% endif %}
+  </article>
+  {% if can_review and post.status != 'rejected' %}<section class="card feed-review"><h2>Модерація</h2>
+    {% if post.status == 'pending' %}<form method="post" action="{% url 'ideas:feed_review' post.pk %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ post.revision }}"><input type="hidden" name="action" value="approve"><label class="feed-check"><input type="checkbox" name="checked" required> Перевірено дозвіл на поширення матеріалів, приватність учнів, відсутність небезпечних даних і зміст посилань.</label><button class="btn" type="submit">Опублікувати</button></form>{% endif %}
+    <form method="post" action="{% url 'ideas:feed_review' post.pk %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ post.revision }}"><input type="hidden" name="action" value="reject"><label for="review-note">Причина {% if post.status == 'published' %}зняття з публікації{% else %}повернення на доопрацювання{% endif %}</label><textarea id="review-note" name="note" maxlength="500" rows="3" required></textarea><button class="btn secondary" type="submit">{% if post.status == 'published' %}Зняти з публікації{% else %}Повернути на доопрацювання{% endif %}</button></form>
+  </section>{% endif %}
+  {% if can_delete %}<details class="card feed-review"><summary>Видалення публікації</summary><form method="post" action="{% url 'ideas:feed_delete' post.pk %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ post.revision }}"><label class="feed-check"><input type="checkbox" name="confirm" required> Підтверджую видалення публікації та всіх її фото.</label><button class="btn secondary" type="submit">Видалити назавжди</button></form></details>{% endif %}
+</div>
+{% endblock %}

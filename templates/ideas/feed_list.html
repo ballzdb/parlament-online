@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{% if manage %}Керування публікаціями{% else %}Життя парламенту{% endif %} | Парламент.Online{% endblock %}
+{% block content %}
+<section class="parliament-feed">
+  <div class="feed-heading"><div><p class="eyebrow">КАРАЗІНЦІ NEXT</p><h1>{% if manage %}Керування публікаціями{% else %}Життя парламенту{% endif %}</h1><p class="meta">{% if manage %}Нові та змінені матеріали потребують незалежної перевірки.{% else %}Новини, оголошення та звіти про роботу самоврядування.{% endif %}</p></div></div>
+  <div class="feed-actions">{% if feed_can_write %}<a class="btn" href="{% url 'ideas:feed_create' %}">＋ Нова публікація</a>{% endif %}{% if manage %}<a class="btn secondary" href="{% url 'ideas:feed' %}">До стрічки</a>{% elif feed_can_write or feed_can_review %}<a class="btn secondary" href="{% url 'ideas:feed_manage' %}">Керування</a>{% endif %}</div>
+  <div class="feed-grid">{% for post in page_obj %}{% include 'ideas/feed_card.html' %}{% empty %}<div class="empty-state">Публікацій поки немає.</div>{% endfor %}</div>
+  {% if page_obj.paginator.num_pages > 1 %}<nav class="feed-pagination" aria-label="Сторінки стрічки">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Попередня</a>{% endif %}<span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Наступна →</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

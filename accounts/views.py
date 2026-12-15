@@ -334,17 +334,19 @@ def role_management(request):
         allowed_roles = {choice.value for choice in User.Role}
         if target is None:
             messages.error(request, 'Активного користувача не знайдено.')
-        elif target.email.casefold() == PRIMARY_ADMIN_EMAIL:
-            messages.error(request, 'Ролі адміністратора змінювати не можна.')
         elif not selected_roles or any(role not in allowed_roles for role in selected_roles):
             messages.error(request, 'Оберіть щонайменше одну коректну роль.')
         else:
             previous_roles = target.roles_display
             target.role = selected_roles[0]
             target.additional_roles = selected_roles[1:]
-            target.is_staff = target.has_role(User.Role.SECRETARY)
-            target.is_superuser = False
-            target.save(update_fields=['role', 'additional_roles', 'is_staff', 'is_superuser'])
+            if target.pk == request.user.pk:
+                # Application roles are independent from the primary administrator's privileges.
+                target.save(update_fields=['role', 'additional_roles'])
+            else:
+                target.is_staff = target.has_role(User.Role.SECRETARY)
+                target.is_superuser = False
+                target.save(update_fields=['role', 'additional_roles', 'is_staff', 'is_superuser'])
             AuditLog.objects.create(
                 action='role_changed', email=target.email, user=target,
                 details=f'{previous_roles} -> {target.roles_display}; changed_by={request.user.email}',
@@ -355,4 +357,4 @@ def role_management(request):
     users = User.objects.filter(is_active=True).exclude(
         email__iexact=PRIMARY_ADMIN_EMAIL
     ).order_by('grade', 'class_letter', 'email')
-    return render(request, 'accounts/role_management.html', {'users': users, 'role_choices': role_choices})
+    return render(request, 'accounts/role_management.html', {'users': users, 'role_choices': role_choices, 'primary_admin': request.user})

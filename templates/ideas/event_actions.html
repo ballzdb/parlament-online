@@ -1,0 +1,6 @@
+{% if can_edit_events or can_delete_events %}
+<div class="event-admin-actions">
+  {% if can_edit_events %}<a class="btn secondary" href="{% url 'ideas:event_edit' event.pk %}">Редагувати</a>{% endif %}
+  {% if can_delete_events %}<a class="btn event-danger" href="{% url 'ideas:event_delete' event.pk %}">Видалити подію</a>{% endif %}
+</div>
+{% endif %}

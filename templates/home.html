@@ -19,6 +19,8 @@
     <div class="hero-mark"><img src="{% static 'img/karazin-next-logo.webp' %}" alt="Логотип учнівського парламенту — Каразінці NEXT"></div>
   </section>
 
+  {% include "ideas/feed_section.html" %}
+
   <section class="home-section">
     <div class="home-section-heading"><div><p class="eyebrow">КАЛЕНДАР</p><h2 id="home-events-title">Найближчі події</h2></div><a href="{% url 'ideas:events' %}">Усі події та архів <span aria-hidden="true">→</span></a></div>
     <div class="grid event-preview-grid">

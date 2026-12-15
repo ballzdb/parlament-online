@@ -189,6 +189,7 @@
           <a href="{% url 'home' %}">Головна</a>
           <a href="{% url 'ideas:list' %}">Ідеї</a>
           <a href="{% url 'ideas:events' %}">Події та архів</a>
+          {% if user.is_authenticated and user.email_verified_at %}<a href="{% url 'ideas:feed' %}">Життя парламенту</a>{% endif %}
           <a href="{% url 'moderation:rules' %}">Правила</a>
           <a href="{% url 'appeals:list' %}">Відгуки</a>
           <a href="{% url 'support:home' %}">Підтримка</a>
