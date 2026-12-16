@@ -44,6 +44,7 @@ def home(request):
         },
     }
     context.update(feed_context(request.user))
+    context['can_edit_events'] = can_edit_events(request.user)
     return render(request, 'home.html', context)
 
 
@@ -152,27 +153,31 @@ def idea_detail(request, pk):
 
 
 @login_required
-def event_create(request, pk):
+@require_http_methods(['GET', 'POST'])
+def event_create(request, pk=None):
     if not can_edit_events(request.user):
         raise PermissionDenied
 
-    idea = get_object_or_404(Idea, pk=pk)
-    if idea.moderation_status != Idea.ModerationStatus.APPROVED:
+    idea = get_object_or_404(Idea, pk=pk) if pk is not None else None
+    if idea is not None and idea.moderation_status != Idea.ModerationStatus.APPROVED:
         raise Http404
-    initial = {
-        'title': idea.title,
-        'description': idea.body,
-        'organiser': 'Учнівське самоврядування',
-    }
+    initial = {'organiser': 'Учнівське самоврядування'}
+    if idea is not None:
+        initial.update(title=idea.title, description=idea.body)
     if request.method == 'POST':
         form = EventCreateForm(request.POST, initial=initial)
         if form.is_valid():
             event = form.save(commit=False)
             event.source_idea = idea
             event.created_by = request.user
-            event.save()
+            with transaction.atomic():
+                event.save()
+                AuditLog.objects.create(action='event_created', user=request.user,
+                                        details=f'event_id={event.pk}')
             messages.success(request, 'Подію створено. Вона з’явиться в календарі та архіві.')
-            return redirect('ideas:detail', pk=idea.pk)
+            if idea is not None:
+                return redirect('ideas:detail', pk=idea.pk)
+            return redirect('ideas:event_detail', pk=event.pk)
     else:
         form = EventCreateForm(initial=initial)
     return render(request, 'ideas/event_create.html', {'form': form, 'idea': idea})
