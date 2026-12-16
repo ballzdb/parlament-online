@@ -1,5 +1,6 @@
 // Explicit user activation only: no YouTube request before clicking the video.
 document.addEventListener('click', function (event) {
+  if (!(event.target instanceof Element)) return;
   const link = event.target.closest('a[data-youtube-id]');
   if (!link || event.defaultPrevented || event.button !== 0 ||
       event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

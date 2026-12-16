@@ -925,3 +925,18 @@ a, button { -webkit-tap-highlight-color: rgba(23,75,131,.12); }
   .event-detail-media .event-media-photos { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .event-detail-media .event-media-cover { grid-column:1/-1; }
 }
+
+/* Media cards use the full row so photos and embedded players remain legible. */
+.event-preview-has-media { grid-column:1/-1; }
+.event-preview-has-media.event-preview-featured,
+.event-preview-has-media:not(.event-preview-featured) {
+  grid-template-columns:minmax(0, min(48%, 480px)) minmax(0,1fr);
+  align-items:start;
+}
+.event-preview-has-media .event-media-cover img { max-height:300px; }
+.event-video-player { min-height:200px; }
+@media(max-width:700px) {
+  .event-preview-has-media.event-preview-featured,
+  .event-preview-has-media:not(.event-preview-featured) { grid-template-columns:minmax(0,1fr); }
+  .event-preview-has-media .event-media-cover img { max-height:240px; }
+}
