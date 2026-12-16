@@ -16,7 +16,8 @@ from accounts.models import AuditLog, Commission, PRIMARY_ADMIN_EMAIL, User
 from appeals.models import Appeal
 from .forms import EventCreateForm, IdeaForm, IdeaStatusForm
 from .models import Event, Idea, IdeaVote
-from .feed_views import feed_context
+from .feed_views import feed_context, can_write_feed
+from .event_media import attach_event_media
 from moderation.models import ModerationEntry
 
 
@@ -33,11 +34,14 @@ def can_manage_ideas(user):
 def home(request):
     ideas = Idea.objects.filter(moderation_status=Idea.ModerationStatus.APPROVED).select_related('commission', 'author').order_by('-created_at')[:6]
     appeals = Appeal.objects.filter(visibility=Appeal.Visibility.PUBLIC).order_by('-created_at')[:5]
-    events = Event.objects.filter(starts_at__gte=timezone.now()).select_related('created_by', 'source_idea')[:6]
+    now = timezone.now()
+    events = attach_event_media(request.user, Event.objects.filter(starts_at__gte=now).select_related('created_by', 'source_idea')[:6])
+    recent_events = attach_event_media(request.user, Event.objects.filter(starts_at__lt=now).select_related('created_by', 'source_idea').order_by('-starts_at', '-pk')[:3])
     context = {
         'ideas': ideas,
         'appeals': appeals,
         'events': events,
+        'recent_events': recent_events,
         'stats': {
             'idea_count': Idea.objects.filter(moderation_status=Idea.ModerationStatus.APPROVED).count(),
             'appeal_count': Appeal.objects.filter(visibility=Appeal.Visibility.PUBLIC).count(),
@@ -200,11 +204,12 @@ def event_list(request):
     now = timezone.now()
     upcoming = Event.objects.filter(starts_at__gte=now).select_related('created_by', 'source_idea')
     past = Event.objects.filter(starts_at__lt=now).select_related('created_by', 'source_idea').order_by('-starts_at')
-    return render(request, 'ideas/events.html', {'upcoming_events': upcoming, 'past_events': past, 'can_delete_events': can_delete_events(request.user), 'can_edit_events': can_edit_events(request.user)})
+    return render(request, 'ideas/events.html', {'upcoming_events': upcoming, 'past_events': past, 'can_delete_events': can_delete_events(request.user), 'can_edit_events': can_edit_events(request.user), 'feed_can_write': can_write_feed(request.user)})
 
 
 def event_detail(request, pk):
     event = get_object_or_404(Event.objects.select_related('created_by', 'source_idea'), pk=pk)
+    attach_event_media(request.user, [event])
     return render(request, 'ideas/event_detail.html', {'event': event, 'can_delete_events': can_delete_events(request.user), 'can_edit_events': can_edit_events(request.user), **feed_context(request.user, event)})
 
 

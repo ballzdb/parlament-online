@@ -18,6 +18,7 @@ urlpatterns = [
     path('events/', views.event_list, name='events'),
     path('events/create/', views.event_create, name='event_create_standalone'),
     path('events/<int:pk>/', views.event_detail, name='event_detail'),
+    path('events/<int:event_pk>/media/add/', feed_views.feed_edit, name='event_media_add'),
     path('events/<int:pk>/edit/', views.event_edit, name='event_edit'),
     path('events/<int:pk>/delete/', views.event_delete, name='event_delete'),
     path('<int:pk>/delete/', views.idea_delete, name='delete'),

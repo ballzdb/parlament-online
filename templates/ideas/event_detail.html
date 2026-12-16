@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}{{ event.title }} | Парламент.Online{% endblock %}
 {% block content %}
   <article class="card detail-card">
@@ -17,8 +18,12 @@
     {% if event.description %}<h2>Опис</h2><p style="white-space:pre-line;">{{ event.description }}</p>{% endif %}
     <h2>Результат / короткий звіт</h2>
     {% if event.outcome %}<p style="white-space:pre-line;">{{ event.outcome }}</p>{% else %}<p class="meta">Підсумок ще не додано. Організатори можуть доповнити запис після проведення заходу.</p>{% endif %}
+    {% if event.preview_photo_post or event.preview_video_post or event.preview_link_post %}
+      <section class="event-detail-media"><h2>Фото та відео</h2>{% include 'ideas/event_media_preview.html' %}</section>
+    {% endif %}
     {% include "ideas/event_actions.html" %}
     <p style="margin-top:1rem;"><a href="{% url 'ideas:events' %}">← До всіх подій та архіву</a></p>
   </article>
   {% include 'ideas/feed_section.html' %}
+  <script defer src="{% static 'js/event-media.js' %}"></script>
 {% endblock %}

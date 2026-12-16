@@ -1,0 +1,21 @@
+<article class="card event-preview{% if featured %} event-preview-featured{% endif %}{% if event.preview_photo_post or event.preview_video_post or event.preview_link_post %} event-preview-has-media{% endif %}">
+  {% if event.preview_photo_post or event.preview_video_post or event.preview_link_post %}
+    {% include 'ideas/event_media_preview.html' %}
+  {% elif event.image_url %}
+    <img src="{{ event.image_url }}" alt="Зображення події: {{ event.title }}" loading="lazy" referrerpolicy="no-referrer">
+  {% else %}
+    <div class="event-placeholder" aria-hidden="true"><span>КАЛЕНДАР</span><strong>{{ event.starts_at|date:'d' }}</strong><span>{{ event.starts_at|date:'M' }}</span></div>
+  {% endif %}
+  <div class="event-preview-copy">
+    {% if featured %}<span class="event-feature-label">НАЙБЛИЖЧА ПОДІЯ</span>{% elif past %}<span class="event-feature-label">ПРОВЕДЕНО</span>{% endif %}
+    <div class="meta event-date">{{ event.starts_at|date:'d.m.Y' }} · {{ event.starts_at|date:'H:i' }}</div>
+    <h3><a href="{% url 'ideas:event_detail' event.pk %}">{{ event.title }}</a></h3>
+    {% if past and event.outcome %}<p>{{ event.outcome|truncatewords:35 }}</p>{% elif event.description %}<p>{{ event.description|truncatewords:35 }}</p>{% endif %}
+    <div class="event-preview-meta">
+      {% if event.organiser %}<span>{{ event.organiser }}</span>{% endif %}
+      {% if event.participating_classes %}<span>Класи: {{ event.participating_classes }}</span>{% endif %}
+    </div>
+    <a class="event-preview-link" href="{% url 'ideas:event_detail' event.pk %}">Детальніше про подію <span aria-hidden="true">→</span></a>
+    {% if feed_can_write %}<a class="btn secondary event-add-media" href="{% url 'ideas:event_media_add' event.pk %}">＋ Додати фото / відео</a>{% endif %}
+  </div>
+</article>

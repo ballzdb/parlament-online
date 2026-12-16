@@ -1,0 +1,26 @@
+{% if event.preview_photo_post or event.preview_video_post or event.preview_link_post %}
+<div class="event-media-preview" aria-label="Матеріали події">
+  {% if event.preview_photo_post %}
+    <div class="event-media-photos">
+      {% for photo in event.preview_photo_post.photos.all %}
+        <a href="{% url 'ideas:feed_photo' photo.pk %}" target="_blank" rel="noopener noreferrer" class="event-media-photo{% if forloop.first %} event-media-cover{% endif %}">
+          <img src="{% url 'ideas:feed_photo' photo.pk %}" width="{{ photo.width }}" height="{{ photo.height }}" alt="Фото {{ forloop.counter }} до події {{ event.title }}" loading="lazy" decoding="async">
+        </a>
+      {% endfor %}
+    </div>
+    <a class="event-media-caption" href="{% url 'ideas:feed_detail' event.preview_photo_post.pk %}">Фотозвіт · {{ event.preview_photo_post.photos.all|length }} фото →</a>
+  {% endif %}
+  {% if event.preview_video_post %}
+    <div class="event-video-frame">
+      <a class="event-video-play" href="{{ event.preview_video_post.video_url }}" target="_blank" rel="noopener noreferrer nofollow"{% if event.preview_youtube_id %} data-youtube-id="{{ event.preview_youtube_id }}"{% endif %}>
+        <span class="event-play-icon" aria-hidden="true">▶</span>
+        <span><strong>Переглянути відео</strong><small>{% if event.preview_youtube_id %}YouTube · завантажити плеєр{% else %}Відкрити зовнішнє відео ↗{% endif %}</small></span>
+      </a>
+    </div>
+    <a class="event-media-caption" href="{% url 'ideas:feed_detail' event.preview_video_post.pk %}">До відеопублікації →</a>
+  {% endif %}
+  {% if event.preview_link_post %}
+    <a class="event-media-caption event-media-external" href="{{ event.preview_link_post.link_url }}" target="_blank" rel="noopener noreferrer nofollow">Додаткові матеріали ↗</a>
+  {% endif %}
+</div>
+{% endif %}

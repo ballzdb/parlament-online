@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 
 from django import forms
 from PIL import Image, ImageOps, UnidentifiedImageError
+from django.utils import timezone
 
 from .models import Event, ParliamentPost
 
@@ -70,8 +71,9 @@ class ParliamentPostForm(forms.ModelForm):
         }
         widgets = {'body': forms.Textarea(attrs={'rows': 6, 'maxlength': 4000})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, media_event=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.media_event = media_event
         self.fields['event'].queryset = Event.objects.order_by('-starts_at', '-pk')
         if self.instance.pk:
             self.fields['revision'].required = True
@@ -79,8 +81,22 @@ class ParliamentPostForm(forms.ModelForm):
         else:
             self.fields.pop('remove_photos')
             self.fields.pop('revision')
+        if media_event is not None:
+            self.initial.update(event=media_event.pk, title=f'Матеріали: {media_event.title}'[:150],
+                                kind=ParliamentPost.Kind.ANNOUNCEMENT if media_event.starts_at >= timezone.now() else ParliamentPost.Kind.REPORT)
+            self.fields['event'].queryset = Event.objects.filter(pk=media_event.pk)
+            for name in ('event', 'title', 'kind'):
+                self.fields[name].disabled = True
+                self.fields[name].widget = forms.HiddenInput()
+            self.fields['body'].required = False
+            self.fields['body'].label = 'Підпис до матеріалів (необов’язково)'
+            self.fields['body'].widget.attrs['rows'] = 3
         for name in ('photo_1', 'photo_2', 'photo_3'):
             self.fields[name].widget.attrs['accept'] = 'image/jpeg,image/png,image/webp'
+
+    def clean_body(self):
+        body = self.cleaned_data['body']
+        return body or 'Матеріали до події.' if self.media_event is not None else body
 
     def clean_video_url(self):
         return clean_https(self.cleaned_data['video_url'])
@@ -100,4 +116,6 @@ class ParliamentPostForm(forms.ModelForm):
                     self.prepared_photos.append(prepare_photo(upload))
                 except forms.ValidationError as exc:
                     self.add_error(field, exc)
+        if self.media_event is not None and not (self.prepared_photos or result.get('video_url') or result.get('link_url')):
+            raise forms.ValidationError('Додайте щонайменше одне фото, відео або посилання.')
         return result

@@ -134,14 +134,15 @@ def feed_photo(request, pk):
 @login_required
 @require_http_methods(['GET', 'POST'])
 @never_cache
-def feed_edit(request, pk=None):
+def feed_edit(request, pk=None, event_pk=None):
     if not can_write_feed(request.user):
         raise PermissionDenied
-    post = get_object_or_404(ParliamentPost, pk=pk) if pk else ParliamentPost(author=request.user)
+    media_event = get_object_or_404(Event, pk=event_pk) if event_pk is not None else None
+    post = get_object_or_404(ParliamentPost, pk=pk) if pk else ParliamentPost(author=request.user, event=media_event)
     if pk and not can_edit_post(request.user, post):
         raise PermissionDenied
     initial = {}
-    if not pk and request.GET.get('event', '').isdigit():
+    if not pk and media_event is None and request.GET.get('event', '').isdigit():
         initial['event'] = Event.objects.filter(pk=request.GET['event']).first()
     if request.method == 'POST':
         # Reject oversize uploads before image decoding. Individual files are also bounded.
@@ -150,7 +151,7 @@ def feed_edit(request, pk=None):
                 return HttpResponse('Запит занадто великий.', status=413)
         except ValueError:
             return HttpResponse(status=400)
-        form = ParliamentPostForm(request.POST, request.FILES, instance=post)
+        form = ParliamentPostForm(request.POST, request.FILES, instance=post, media_event=media_event)
         if form.is_valid():
             with transaction.atomic():
                 if pk:
@@ -168,6 +169,12 @@ def feed_edit(request, pk=None):
                         messages.error(request, 'До 10 нових публікацій на добу. Спробуйте пізніше.')
                         return redirect('ideas:feed_manage')
                 post = form.save(commit=False)
+                if media_event is not None:
+                    locked_event = Event.objects.select_for_update().filter(pk=media_event.pk).first()
+                    if locked_event is None:
+                        messages.error(request, 'Цю подію вже видалено.')
+                        return redirect('ideas:events')
+                    post.event = locked_event
                 post.status = ParliamentPost.Status.PENDING
                 post.review_note = ''
                 post.reviewed_by = None
@@ -183,8 +190,8 @@ def feed_edit(request, pk=None):
             messages.success(request, 'Публікацію надіслано на модерацію.')
             return redirect('ideas:feed_detail', pk=post.pk)
     else:
-        form = ParliamentPostForm(instance=post, initial=initial)
-    return render(request, 'ideas/feed_form.html', {'form': form, 'post': post})
+        form = ParliamentPostForm(instance=post, initial=initial, media_event=media_event)
+    return render(request, 'ideas/feed_form.html', {'form': form, 'post': post, 'media_event': media_event})
 
 
 @login_required
