@@ -4,11 +4,12 @@
 
 {% block content %}
   <div class="card form-card">
-    <h1>Створити подію на основі ідеї</h1>
-    <p><strong>{{ idea.title }}</strong></p>
-    <p>{{ idea.body }}</p>
+    <h1>{% if idea %}Створити подію на основі ідеї{% else %}Створити подію{% endif %}</h1>
+    {% if idea %}<p><strong>{{ idea.title }}</strong></p><p>{{ idea.body }}</p>{% else %}<p class="meta">Заплануйте захід без прив’язки до учнівської ідеї. Він з’явиться в календарі та на головній сторінці.</p>{% endif %}
+    <p class="meta">Відомості про подію та зображення за зовнішнім посиланням є публічними. Фотозвіти з учнями додавайте після створення через «Нову публікацію» — вони доступні підтвердженим користувачам після модерації.</p>
     <form method="post" class="form-grid">
       {% csrf_token %}
+      {{ form.non_field_errors }}
       {% for field in form %}
         <div>
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -18,7 +19,7 @@
         </div>
       {% endfor %}
       <button type="submit" class="btn">Створити подію</button>
-      <a href="{% url 'ideas:detail' idea.pk %}">Повернутися до ідеї</a>
+      {% if idea %}<a href="{% url 'ideas:detail' idea.pk %}">Повернутися до ідеї</a>{% else %}<a href="{% url 'ideas:events' %}">Скасувати — до всіх подій</a>{% endif %}
     </form>
   </div>
 {% endblock %}

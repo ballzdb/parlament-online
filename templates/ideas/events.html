@@ -3,6 +3,7 @@
 {% block content %}
   <header class="events-heading">
     <div><p class="eyebrow">ЖИТТЯ ЛІЦЕЮ</p><h1>Події та архів</h1><p class="meta">Заплановані заходи, спільні ініціативи та результати вже проведених подій.</p></div>
+    {% if can_edit_events %}<a class="btn" href="{% url 'ideas:event_create_standalone' %}">＋ Створити подію</a>{% endif %}
   </header>
 
   <section class="events-section">
