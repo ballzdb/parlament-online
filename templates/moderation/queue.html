@@ -55,7 +55,7 @@
               </div>
               <p class="meta" style="margin:0;">Для відхилення достатньо вибрати категорію. Писати пояснення вручну не потрібно.</p>
             </form>
-            <form method="post" action="{% url 'moderation:delete_idea' idea.pk %}" onsubmit="return confirm('Видалити цю ідею без можливості відновлення?');" style="margin-top:.6rem;">
+            <form method="post" action="{% url 'moderation:delete_idea' idea.pk %}" data-confirm="Видалити цю ідею без можливості відновлення?" style="margin-top:.6rem;">
               {% csrf_token %}
               <button class="btn btn-danger" type="submit">Видалити ідею</button>
             </form>
@@ -77,7 +77,7 @@
           <p style="white-space:pre-line;">{{ idea.body }}</p>
           <div class="meta">Опубліковано: {{ idea.moderated_at|date:'d.m.Y H:i'|default:'Дата не зазначена' }} · Голосів: {{ idea.vote_count }}</div>
           {% if user.is_moderator or user.is_secretary or idea.assigned_moderator_id == user.pk %}
-            <form method="post" action="{% url 'moderation:delete_idea' idea.pk %}" onsubmit="return confirm('Видалити опубліковану ідею? Пов’язані голоси також буде видалено.');" style="margin-top:.7rem;">
+            <form method="post" action="{% url 'moderation:delete_idea' idea.pk %}" data-confirm="Видалити опубліковану ідею? Пов’язані голоси також буде видалено." style="margin-top:.7rem;">
               {% csrf_token %}
               <button class="btn btn-danger" type="submit">Видалити ідею</button>
             </form>

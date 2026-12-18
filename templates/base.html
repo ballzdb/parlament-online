@@ -202,7 +202,7 @@
           {% if user.is_authenticated and user.is_moderator or user.is_authenticated and user.is_secretary or user.is_authenticated and user.is_commission_head %}
             <a href="{% url 'moderation:sanctions' %}">Обмеження</a>
           {% endif %}
-          {% if user.is_authenticated and user.email|lower == "ye74@khul.ukr.education" %}
+          {% if is_primary_admin %}
             <a href="{% url 'analytics:dashboard' %}">Аналітика</a>
             <a href="{% url 'accounts:role_management' %}">Керування ролями</a>
           {% endif %}
@@ -273,5 +273,6 @@
         </div>
       </footer>
     {% endif %}
-  </body>
+    <script defer src="{% static 'js/site.js' %}"></script>
+</body>
 </html>

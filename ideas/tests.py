@@ -12,7 +12,7 @@ from moderation.models import ModerationEntry
 class IdeaVoteTests(TestCase):
     def setUp(self):
         self.commission, _ = Commission.objects.get_or_create(slug='navchannia', defaults={'name': 'Навчання'})
-        self.user = User.objects.create_user(email='user@example.com', password='Password123', display_name='Користувач', is_active=True)
+        self.user = User.objects.create_user(email_verified_at=timezone.now(), email='user@example.com', password='Password123', display_name='Користувач', is_active=True)
         self.idea = Idea.objects.create(
             title='Відкрити асинхронний клуб',
             body='Мета — зібрати учнів...',
@@ -27,7 +27,7 @@ class IdeaVoteTests(TestCase):
             IdeaVote.objects.create(idea=self.idea, user=self.user)
 
     def test_member_can_change_idea_status(self):
-        member = User.objects.create_user(email='member@example.com', password='Password123', display_name='Член', role=User.Role.MEMBER, is_active=True)
+        member = User.objects.create_user(email_verified_at=timezone.now(), email='member@example.com', password='Password123', display_name='Член', role=User.Role.MEMBER, is_active=True)
         self.client.force_login(member)
         response = self.client.post(
             f'/ideas/{self.idea.pk}/',
@@ -42,12 +42,14 @@ class IdeaVoteTests(TestCase):
 class ParliamentEventTests(TestCase):
     def setUp(self):
         self.student = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='student@khul.ukr.education',
             password='Password123',
             display_name='Учень',
             is_active=True,
         )
         self.member = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='member@khul.ukr.education',
             password='Password123',
             display_name='Парламентарій',
@@ -89,12 +91,14 @@ class ParliamentEventTests(TestCase):
 class IdeaDeletionTests(TestCase):
     def setUp(self):
         self.student = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='student@khul.ukr.education',
             password='Password123',
             display_name='Учень',
             is_active=True,
         )
         self.member = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='member@khul.ukr.education',
             password='Password123',
             display_name='Парламентарій',
@@ -102,6 +106,7 @@ class IdeaDeletionTests(TestCase):
             is_active=True,
         )
         self.admin = User.objects.create_user(
+            email_verified_at=timezone.now(), is_staff=True, is_superuser=True,
             email='ye74@khul.ukr.education',
             password='Password123',
             display_name='Адміністратор',
@@ -109,6 +114,7 @@ class IdeaDeletionTests(TestCase):
             is_active=True,
         )
         self.moderator = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='moderator@khul.ukr.education',
             password='Password123',
             display_name='Модератор',
@@ -166,6 +172,7 @@ class IdeaDeletionTests(TestCase):
 class PublicIdeaDetailTests(TestCase):
     def setUp(self):
         self.author = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='public-detail-author@example.com',
             password='Password123',
             is_active=True,
@@ -205,6 +212,7 @@ class PublicIdeaDetailTests(TestCase):
 class PublicProfilePrivacyTests(TestCase):
     def setUp(self):
         self.author = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='private-address@example.com',
             password='Password123',
             display_name='',
@@ -230,6 +238,9 @@ class PublicProfilePrivacyTests(TestCase):
             starts_at=timezone.now() + timedelta(days=1),
             created_by=self.author,
         )
+        self.assertEqual(self.client.get(f'/ideas/events/{event.pk}/').status_code, 302)
+        viewer = User.objects.create_user(email='event-viewer@khul.ukr.education', password='TestPassword123!', is_active=True, email_verified_at=timezone.now())
+        self.client.force_login(viewer)
         response = self.client.get(f'/ideas/events/{event.pk}/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Представник самоврядування')

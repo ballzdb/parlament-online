@@ -20,7 +20,7 @@
             <a class="event-more" href="{% url 'ideas:event_detail' event.pk %}">Деталі події →</a>
             {% include "ideas/event_actions.html" %}
           </div>
-          {% if event.image_url %}<img class="event-card-image" src="{{ event.image_url }}" alt="Зображення події: {{ event.title }}" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+          {% if event.image_url %}<a class="event-media-caption" href="{{ event.image_url }}" target="_blank" rel="noopener noreferrer nofollow">Відкрити зовнішнє зображення ↗</a>{% endif %}
         </article>
       {% empty %}<div class="empty-state"><strong>Подій поки не заплановано</strong><p>Коли з’явиться новий захід, тут буде його дата, опис та організатор.</p></div>{% endfor %}
     </div>

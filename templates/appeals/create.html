@@ -7,14 +7,12 @@
     <h1>{% if idea %}Оскарження рішення модерації{% else %}Нове звернення{% endif %}</h1>
     {% if idea %}
       <p>Ви оскаржуєте рішення щодо ідеї «{{ idea.title }}». Це звернення буде приватним: його бачитимете ви та секретар парламенту.</p>
-      <input type="hidden" name="related_idea_id" value="{{ idea.pk }}">
-      <input type="hidden" name="kind" value="moderation">
-      <input type="hidden" name="visibility" value="private">
     {% else %}
-      <p>Ваші ім’я та електронна пошта не відображатимуться на публічній сторінці. Секретар парламенту зможе побачити автора й опрацювати звернення.</p>
+      <p>Ваші ім’я та електронна пошта не відображатимуться на публічній сторінці. Секретар парламенту зможе побачити автора й опрацювати звернення. Публічні відгуки з’являються лише після перевірки.</p>
     {% endif %}
     <form method="post" class="form-grid">
       {% csrf_token %}
+      {% if idea %}<input type="hidden" name="related_idea_id" value="{{ idea.pk }}">{% endif %}
       {{ form.non_field_errors }}
       {% for field in form %}
         {% if not idea or field.name != 'kind' and field.name != 'visibility' %}

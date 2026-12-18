@@ -10,7 +10,7 @@
       {% if idea.commission %}<span class="meta">{{ idea.commission.name }}</span>{% endif %}
     </div>
     <h1>{{ idea.title }}</h1>
-    <div class="meta detail-meta">Автор: {{ idea.author.display_name|default:'Учень' }} <span aria-hidden="true">·</span> Подано {{ idea.created_at|date:'d.m.Y о H:i' }}</div>
+    <div class="meta detail-meta">Автор: {% if user.is_authenticated %}{{ idea.author.display_name|default:'Учень' }}{% else %}Учень{% endif %} <span aria-hidden="true">·</span> Подано {{ idea.created_at|date:'d.m.Y о H:i' }}</div>
 
     {% if idea.moderation_status == 'pending' %}
       <div class="message detail-notice"><strong>Ідея проходить перевірку.</strong><br>Після рішення модератора вона стане доступною в загальному каталозі. Поки що її бачить автор і уповноважені представники самоврядування.</div>
@@ -57,7 +57,7 @@
         <a class="btn" href="{% url 'ideas:event_create' idea.pk %}">Перетворити на подію</a>
       {% endif %}
       {% if can_delete_ideas %}
-        <form method="post" action="{% url 'ideas:delete' idea.pk %}" onsubmit="return confirm('Ви впевнені, що хочете остаточно видалити цю ідею? Цю дію неможливо скасувати.');">
+        <form method="post" action="{% url 'ideas:delete' idea.pk %}" data-confirm="Ви впевнені, що хочете остаточно видалити цю ідею? Цю дію неможливо скасувати.">
           {% csrf_token %}<button type="submit" class="btn btn-danger">Видалити ідею</button>
         </form>
       {% endif %}

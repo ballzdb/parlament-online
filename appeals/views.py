@@ -3,26 +3,31 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.models import AuditLog, User
+from accounts.security import consume, may_write, primary_admin, verified
 from ideas.models import Idea
 from .forms import AppealForm, AppealStaffForm
 from .models import Appeal
 
 
 def appeal_list(request):
-    if request.user.is_authenticated and request.user.has_role(User.Role.SECRETARY):
+    staff = verified(request.user) and (request.user.has_role(User.Role.SECRETARY) or primary_admin(request.user))
+    if staff:
         queryset = Appeal.objects.all()
     elif request.user.is_authenticated:
         queryset = Appeal.objects.filter(
-            Q(author=request.user) | Q(visibility=Appeal.Visibility.PUBLIC)
+            Q(author=request.user) | Q(visibility=Appeal.Visibility.PUBLIC, public_approved=True)
         )
     else:
-        queryset = Appeal.objects.filter(visibility=Appeal.Visibility.PUBLIC)
+        queryset = Appeal.objects.publicly_visible()
     return render(request, 'appeals/list.html', {
         'appeals': queryset.distinct().select_related('author', 'related_idea'),
+        'can_manage_appeals': staff,
     })
 
 
@@ -32,6 +37,10 @@ def appeal_create(request):
     idea = None
     initial = {}
     if idea_id:
+        try:
+            idea_id = int(idea_id)
+        except (TypeError, ValueError):
+            raise Http404
         idea = get_object_or_404(
             Idea,
             pk=idea_id,
@@ -45,16 +54,25 @@ def appeal_create(request):
         }
 
     if request.method == 'POST':
-        form = AppealForm(request.POST, initial=initial)
+        data = request.POST.copy()
+        if idea:
+            data.update(kind=Appeal.Kind.MODERATION, visibility=Appeal.Visibility.PRIVATE)
+        form = AppealForm(data, initial=initial)
         if form.is_valid():
+            if not consume('appeal-submission', str(request.user.pk), 20, 86400):
+                messages.error(request, 'До 20 звернень на добу. Спробуйте пізніше.')
+                return redirect('appeals:list')
             appeal = form.save(commit=False)
             appeal.author = request.user
             if idea:
                 appeal.related_idea = idea
                 appeal.kind = Appeal.Kind.MODERATION
                 appeal.visibility = Appeal.Visibility.PRIVATE
+            if request.user.is_temporarily_restricted:
+                appeal.visibility = Appeal.Visibility.PRIVATE
+            appeal.public_approved = False
             appeal.save()
-            messages.success(request, 'Звернення надіслано. Його бачите ви та уповноважені представники парламенту.')
+            messages.success(request, 'Звернення надіслано. Публічні звернення з’являться після перевірки секретарем.')
             return redirect('appeals:list')
     else:
         form = AppealForm(initial=initial)
@@ -64,7 +82,7 @@ def appeal_create(request):
 
 @login_required
 def appeal_manage(request, pk):
-    if not request.user.has_role(User.Role.SECRETARY):
+    if not verified(request.user) or not (request.user.has_role(User.Role.SECRETARY) or primary_admin(request.user)) or (request.method == 'POST' and not may_write(request.user)):
         raise PermissionDenied
 
     appeal = get_object_or_404(

@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import secrets
 import logging
@@ -10,85 +10,50 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
 from django.urls import reverse
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_http_methods
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.core.exceptions import PermissionDenied
 
 from app.permissions import requires_roles
 
-from .forms import EmailAuthenticationForm, PasswordChangeForm, RegistrationForm
+from .forms import EmailAuthenticationForm, EmailVerificationForm, PasswordChangeForm, RegistrationForm
 from .models import AuditLog, EmailVerification, PRIMARY_ADMIN_EMAIL, User
 from .utils import normalize_email
+from .security import clear, consume, count, may_write, primary_admin
 
 logger = logging.getLogger(__name__)
-
-
-def get_lockout_key(email: str, ip: str) -> str:
-    digest = hashlib.sha256(f'{email}:{ip}'.encode('utf-8')).hexdigest()
-    return f'auth_lockout:{digest}'
-
-
-def _login_failed_attempts(request, email: str):
-    key = get_lockout_key(email, request.META.get('REMOTE_ADDR', 'unknown'))
-    return cache.get(key, 0)
-
-
-def _record_login_failure(request, email: str):
-    key = get_lockout_key(email, request.META.get('REMOTE_ADDR', 'unknown'))
-    cache.add(key, 0, timeout=60 * 15)
-    try:
-        return cache.incr(key)
-    except ValueError:
-        cache.add(key, 1, timeout=60 * 15)
-        return 1
-
-
-def _clear_login_failure(request, email: str):
-    cache.delete(get_lockout_key(email, request.META.get('REMOTE_ADDR', 'unknown')))
-
-
-def _get_login_error_reason(email: str, password: str | None, request) -> str:
-    normalized = normalize_email(email)
-    if not normalized:
-        return 'Немає облікового запису з такою поштою.'
-    user = User.objects.filter(email__iexact=normalized).first()
-    if user is None:
-        return 'Немає облікового запису з такою поштою.'
-    if not user.is_active:
-        return 'Аккаунт не активований.'
-    lockout_key = get_lockout_key(normalized, request.META.get('REMOTE_ADDR', 'unknown'))
-    if cache.get(lockout_key, 0) >= 5:
-        return 'Аккаунт заблоковано на 15 хвилин.'
-    if password is not None and not user.check_password(password):
-        return 'Невірний пароль.'
-    return 'Невірна пошта або пароль.'
-
-
 
 
 VERIFICATION_LIFETIME = timedelta(minutes=30)
 VERIFICATION_RESEND_COOLDOWN = 60
 
 
-def _send_verification_email(request, user, force=False):
+def _send_verification_email(request, user):
     now = timezone.now()
-    verification, _ = EmailVerification.objects.get_or_create(
-        user=user,
-        defaults={"code_hash": "", "expires_at": now, "last_sent_at": now - timedelta(minutes=2)},
-    )
-    if not force and verification.last_sent_at > now - timedelta(seconds=VERIFICATION_RESEND_COOLDOWN):
-        return False
-
-    token = secrets.token_urlsafe(32)
-    verification.code_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    verification.expires_at = now + VERIFICATION_LIFETIME
-    verification.last_sent_at = now
-    verification.attempts_used = 0
-    verification.save(update_fields=["code_hash", "expires_at", "last_sent_at", "attempts_used"])
+    with transaction.atomic():
+        user = User.objects.select_for_update().get(pk=user.pk)
+        if not user.is_active or user.email_verified_at:
+            return False
+        verification, _ = EmailVerification.objects.get_or_create(
+            user=user,
+            defaults={"code_hash": "", "expires_at": now, "last_sent_at": now - timedelta(minutes=2)},
+        )
+        if verification.last_sent_at > now - timedelta(seconds=VERIFICATION_RESEND_COOLDOWN):
+            return False
+        token = secrets.token_urlsafe(32)
+        verification.code_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        verification.expires_at = now + VERIFICATION_LIFETIME
+        verification.last_sent_at = now
+        verification.attempts_used = 0
+        verification.save(update_fields=["code_hash", "expires_at", "last_sent_at", "attempts_used"])
 
     verify_url = request.build_absolute_uri(
         reverse("accounts:verify_email", kwargs={"user_id": user.pk, "token": token})
@@ -102,7 +67,7 @@ def _send_verification_email(request, user, force=False):
         '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172b43">'
         '<h2>Підтвердження електронної пошти</h2>'
         f'<p>Вітаємо, {safe_email}!</p>'
-        '<p>Натисніть кнопку нижче, щоб підтвердити адресу та активувати доступ до Parlament.Online.</p>'
+        '<p>Натисніть кнопку нижче та встановіть власний пароль, щоб підтвердити адресу й активувати доступ до Parlament.Online.</p>'
         f'<p><a href="{html.escape(verify_url, quote=True)}" '
         'style="display:inline-block;padding:12px 20px;background:#174b83;color:#fff;'
         'text-decoration:none;border-radius:8px">Підтвердити пошту</a></p>'
@@ -136,10 +101,13 @@ def resend_verification_email(request):
     if user is None or user.email_verified_at:
         messages.error(request, "Не вдалося знайти обліковий запис для підтвердження.")
         return redirect("accounts:login")
+    if not consume("verification-send-ip", request.META.get("REMOTE_ADDR", "unknown"), 1000, 3600) or not consume("verification-send-user", str(user.pk), 8, 3600):
+        messages.error(request, "Забагато запитів. Спробуйте пізніше.")
+        return redirect("accounts:verification_pending")
     try:
         sent = _send_verification_email(request, user)
     except Exception:
-        logger.exception("Could not resend email verification")
+        logger.warning("Could not resend email verification")
         messages.error(request, "Не вдалося надіслати лист. Спробуйте пізніше.")
     else:
         if sent:
@@ -149,129 +117,155 @@ def resend_verification_email(request):
     return redirect("accounts:verification_pending")
 
 
+def _valid_verification(user, verification, token):
+    return bool(user and verification and user.is_active and not user.email_verified_at
+                and verification.expires_at > timezone.now()
+                and len(token) <= 128
+                and secrets.compare_digest(verification.code_hash, hashlib.sha256(token.encode()).hexdigest()))
+
+
+@never_cache
+@sensitive_post_parameters()
+@require_http_methods(["GET", "POST"])
 def verify_email(request, user_id, token):
+    # Email link scanners and GET requests must never activate accounts.
     user = User.objects.filter(pk=user_id, is_active=True).first()
     verification = EmailVerification.objects.filter(user=user).first() if user else None
-    supplied_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    if (
-        user is None or verification is None or user.email_verified_at
-        or verification.expires_at <= timezone.now()
-        or not secrets.compare_digest(verification.code_hash, supplied_hash)
-    ):
+    if not _valid_verification(user, verification, token):
         messages.error(request, "Посилання недійсне або прострочене. Запросіть новий лист.")
         if user and request.session.get("pending_email_verification_user_id") == user.pk and not user.email_verified_at:
             return redirect("accounts:verification_pending")
         return redirect("accounts:login")
+    form = EmailVerificationForm(request.POST or None, user=user)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            user = User.objects.select_for_update().filter(pk=user_id, is_active=True).first()
+            verification = EmailVerification.objects.select_for_update().filter(user=user).first() if user else None
+            if not _valid_verification(user, verification, token):
+                messages.error(request, "Посилання вже використано або прострочене.")
+                return redirect("accounts:login")
+            # The mailbox owner selects the password here. Any pre-registration
+            # password becomes invalid, regardless of who started registration.
+            user.set_password(form.cleaned_data["new_password"])
+            user.email_verified_at = timezone.now()
+            user.must_change_password = False
+            fields = ["password", "email_verified_at", "must_change_password"]
+            if "school_class" in form.cleaned_data:
+                user.display_name = form.cleaned_data["display_name"]
+                user.grade, user.class_letter = form.cleaned_data["school_class"]
+                fields.extend(["display_name", "grade", "class_letter"])
+            user.save(update_fields=fields)
+            verification.delete()
+            AuditLog.objects.create(action="email_verified", email=user.email, user=user)
+        if request.user.is_authenticated:
+            logout(request)
+        request.session.pop("pending_email_verification_user_id", None)
+        messages.success(request, "Пошту підтверджено. Тепер увійдіть зі своїм паролем.")
+        return redirect("accounts:login")
+    return render(request, "accounts/verify_email.html", {"form": form})
 
-    user.email_verified_at = timezone.now()
-    user.save(update_fields=["email_verified_at"])
-    verification.delete()
-    request.session.pop("pending_email_verification_user_id", None)
-    AuditLog.objects.create(action="email_verified", email=user.email, user=user)
-    messages.success(request, "Електронну пошту підтверджено. Тепер можна увійти.")
-    return redirect("accounts:login")
 
-
+@sensitive_post_parameters()
+@require_http_methods(["GET", "POST"])
 def register_view(request):
     if request.method == 'POST':
+        ip = request.META.get('REMOTE_ADDR', 'unknown')
+        if not consume('registration-ip', ip, 1000, 3600):
+            messages.error(request, 'Забагато запитів. Спробуйте пізніше.')
+            return render(request, 'accounts/register.html', {'form': RegistrationForm()})
         form = RegistrationForm(request.POST)
         if form.is_valid():
             email = normalize_email(form.cleaned_data['email'])
             if email == PRIMARY_ADMIN_EMAIL:
                 form.add_error('email', 'Цей обліковий запис створюється лише через захищену консоль сервера.')
                 return render(request, 'accounts/register.html', {'form': form})
-            ip_key = f'registration:{request.META.get("REMOTE_ADDR", "unknown")}'
-            if cache.get(ip_key, 0) >= 10:
-                messages.error(request, 'Занадто багато реєстрацій з цієї IP. Спробуйте пізніше.')
+            if not consume('registration-email', email, 8, 3600):
+                messages.error(request, 'Забагато запитів. Спробуйте пізніше.')
                 return render(request, 'accounts/register.html', {'form': form})
-            with transaction.atomic():
-                existing = User.objects.filter(email__iexact=email).first()
-                if existing and (existing.is_active or existing.email_verified_at or existing.is_staff or existing.is_superuser or existing.role != User.Role.STUDENT or existing.additional_roles):
-                    form.add_error('email', 'Користувач з такою поштою вже існує.')
-                    return render(request, 'accounts/register.html', {'form': form})
-                user = existing or User(email=email)
-                user.role = User.Role.STUDENT
-                user.additional_roles = []
-                user.is_staff = False
-                user.is_superuser = False
-                user.display_name = form.cleaned_data['display_name'].strip()
-                user.grade, user.class_letter = form.cleaned_data['school_class']
-                user.set_password(form.cleaned_data['password'])
-                user.is_active = True
-                user.email_verified_at = None
-                user.must_change_password = False
-                user.save()
-                cache.set(ip_key, cache.get(ip_key, 0) + 1, timeout=60 * 60)
+            try:
+                with transaction.atomic():
+                    existing = User.objects.select_for_update().filter(email__iexact=email).first()
+                    if existing and (existing.email_verified_at or existing.is_staff or existing.is_superuser
+                                     or existing.role != User.Role.STUDENT or existing.additional_roles):
+                        form.add_error('email', 'Не вдалося створити обліковий запис. Спробуйте увійти або зверніться до секретаря.')
+                        return render(request, 'accounts/register.html', {'form': form})
+                    user = existing or User(email=email)
+                    if not existing or not existing.is_active:
+                        user.email = email
+                        user.display_name = form.cleaned_data['display_name'].strip()
+                        user.grade, user.class_letter = form.cleaned_data['school_class']
+                        user.set_password(form.cleaned_data['password'])
+                        user.is_active = True
+                        user.must_change_password = False
+                        user.save()
+                    # An active unverified registration is never overwritten by
+                    # unauthenticated retries. Its mailbox owner can select a password.
+            except IntegrityError:
+                form.add_error('email', 'Спробуйте ще раз або скористайтеся посиланням із пошти.')
+                return render(request, 'accounts/register.html', {'form': form})
             request.session['pending_email_verification_user_id'] = user.pk
             try:
-                _send_verification_email(request, user, force=True)
-                messages.success(request, 'Обліковий запис створено. Перевірте пошту та натисніть посилання для підтвердження.')
+                _send_verification_email(request, user)
+                messages.success(request, 'Перевірте пошту та завершіть підтвердження.')
             except Exception:
-                logger.exception('Could not send registration verification email')
-                messages.error(request, 'Обліковий запис створено, але лист не вдалося надіслати. Спробуйте повторно надіслати його нижче.')
+                logger.warning('Could not send registration verification email')
+                messages.error(request, 'Не вдалося надіслати лист. Спробуйте повторно надіслати його нижче.')
             return redirect('accounts:verification_pending')
     else:
         form = RegistrationForm()
     return render(request, 'accounts/register.html', {'form': form})
 
 
+def _safe_next(request):
+    value = request.POST.get('next') or request.GET.get('next') or ''
+    return value if url_has_allowed_host_and_scheme(value, {request.get_host()},
+            require_https=request.is_secure()) else ''
+
+
+@sensitive_post_parameters()
+@require_http_methods(["GET", "POST"])
 def login_view(request):
     login_error_reason = None
+    destination = _safe_next(request)
     form = EmailAuthenticationForm()
     if request.method == 'POST':
-        form = EmailAuthenticationForm(request, data=request.POST)
-        email = normalize_email(request.POST.get('username', ''))
-        password = request.POST.get('password')
-        user = User.objects.filter(email__iexact=email).first() if email else None
+        email = normalize_email(request.POST.get('username', ''))[:254]
         ip = request.META.get('REMOTE_ADDR', 'unknown')
-        lockout_key = get_lockout_key(email, ip)
-        if user is not None and cache.get(lockout_key, 0) >= 5:
-            login_error_reason = 'Аккаунт заблоковано на 15 хвилин.'
-        elif user is None and email:
-            login_error_reason = 'Немає облікового запису з такою поштою.'
-        elif user is not None and not user.is_active:
-            login_error_reason = 'Аккаунт не активований.'
+        form = EmailAuthenticationForm(request, data=request.POST)
+        if not consume('login-ip', ip, 1200, 900) or not consume('login-account', email, 5, 900):
+            login_error_reason = 'Аккаунт заблоковано на 15 хвилин.' if settings.ENV == 'dev' else 'Невірна пошта або пароль. Спробуйте пізніше.'
+            form = EmailAuthenticationForm()
         elif form.is_valid():
             user = form.get_user()
-            if user is not None and not user.email_verified_at:
+            clear('login-account', email)
+            if not user.email_verified_at:
                 request.session['pending_email_verification_user_id'] = user.pk
                 messages.warning(request, 'Спочатку підтвердіть електронну пошту.')
                 try:
                     _send_verification_email(request, user)
                 except Exception:
-                    logger.exception('Could not send login verification email')
-                    messages.error(request, 'Не вдалося надіслати лист. Скористайтеся повторним надсиланням на сторінці підтвердження.')
+                    logger.warning('Could not send login verification email')
+                    messages.error(request, 'Не вдалося надіслати лист. Скористайтеся повторним надсиланням.')
                 return redirect('accounts:verification_pending')
-            if user is not None:
-                _clear_login_failure(request, email)
-                if getattr(user, 'must_change_password', False):
-                    login(request, user)
-                    messages.warning(request, 'Спочатку змініть тимчасовий пароль.')
-                    return redirect('accounts:profile')
-                if form.cleaned_data.get('remember_me'):
-                    request.session.set_expiry(60 * 60 * 24 * 30)
-                login(request, user)
-                user.last_seen_at = timezone.now()
-                user.save(update_fields=['last_seen_at'])
-                messages.success(request, 'Вітаємо! Ви увійшли в систему.')
-                return redirect('home')
-        # Record a failed authentication before adding form errors. Checking
-        # for an empty error list afterwards can never work because the error
-        # above has already been attached to the form.
-        if user is not None and user.is_active and password and not form.is_valid():
-            _record_login_failure(request, email)
-
-        if settings.ENV == 'dev':
-            if not login_error_reason:
-                login_error_reason = _get_login_error_reason(email, password, request)
+            login(request, user)
+            if user.must_change_password:
+                messages.warning(request, 'Спочатку змініть тимчасовий пароль.')
+                return redirect('accounts:profile')
+            if primary_admin(user):
+                request.session.set_expiry(60 * 60 * 8)
+            elif form.cleaned_data.get('remember_me'):
+                request.session.set_expiry(60 * 60 * 24 * 30)
+            else:
+                request.session.set_expiry(0)
+            user.last_seen_at = timezone.now()
+            user.save(update_fields=['last_seen_at'])
+            messages.success(request, 'Вітаємо! Ви увійшли в систему.')
+            return redirect(destination or 'home')
         else:
             login_error_reason = 'Невірна пошта або пароль.'
-        if login_error_reason:
-            if settings.ENV == 'dev':
-                form.add_error(None, login_error_reason)
-            else:
-                form.add_error(None, 'Невірна пошта або пароль.')
-    return render(request, 'accounts/login.html', {'form': form, 'login_error_reason': login_error_reason})
+            if settings.ENV == 'dev' and count('login-account', email) >= 5:
+                login_error_reason = 'Аккаунт заблоковано на 15 хвилин.'
+    return render(request, 'accounts/login.html', {'form': form, 'login_error_reason': login_error_reason, 'next': destination})
 
 
 @require_POST
@@ -281,33 +275,76 @@ def logout_view(request):
     return redirect('home')
 
 
+def _ordinary_reset_user(user):
+    return bool(user and user.is_active and user.email_verified_at
+                and user.email.casefold() != PRIMARY_ADMIN_EMAIL.casefold()
+                and not user.is_staff and not user.is_superuser
+                and user.role == User.Role.STUDENT and not user.additional_roles)
+
+
 @login_required
 @requires_roles(User.Role.SECRETARY)
 def request_password_reset(request):
     if request.method == 'POST':
-        email = normalize_email(request.POST.get('email'))
+        if not may_write(request.user):
+            raise PermissionDenied
+        email = normalize_email(request.POST.get('email'))[:254]
         user = User.objects.filter(email__iexact=email).first()
-        if user and (user.email.casefold() == PRIMARY_ADMIN_EMAIL or user.is_staff or user.is_superuser or user.role != User.Role.STUDENT or user.additional_roles):
-            messages.error(request, 'Скидання паролів службових облікових записів доступне лише адміністратору через захищену консоль.')
-            return redirect('accounts:reset_request')
-        if user:
-            temp_password = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789') for _ in range(12))
-            with transaction.atomic():
-                user.set_password(temp_password)
-                user.must_change_password = True
-                user.save(update_fields=['password', 'must_change_password'])
-                AuditLog.objects.create(action='password_reset', email=user.email, user=user)
-            messages.success(request, f'Тимчасовий пароль для {user.email}: {temp_password}. Передайте його користувачу особисто. Під час наступного входу пароль потрібно змінити.')
+        if not _ordinary_reset_user(user):
+            messages.error(request, 'Для цього облікового запису зверніться до адміністратора.')
+        elif not consume('reset-actor', str(request.user.pk), 50, 3600) or not consume('reset-target', str(user.pk), 3, 3600):
+            messages.error(request, 'Забагато запитів. Спробуйте пізніше.')
         else:
-            messages.error(request, 'Користувача з такою поштою не знайдено.')
+            token = default_token_generator.make_token(user)
+            url = request.build_absolute_uri(reverse('accounts:reset_password', args=[user.pk, token]))
+            try:
+                EmailMultiAlternatives(
+                    'Відновлення пароля — Parlament.Online',
+                    f'Встановіть новий пароль за посиланням: {url}\nПосилання дійсне 30 хвилин. Якщо ви не просили відновлення, проігноруйте лист.',
+                    settings.DEFAULT_FROM_EMAIL, [user.email],
+                ).send()
+            except Exception:
+                logger.warning('Could not send password reset email')
+                messages.error(request, 'Не вдалося надіслати лист. Пароль не змінено.')
+            else:
+                AuditLog.objects.create(action='password_reset_requested', email=user.email, user=user)
+                messages.success(request, 'Посилання надіслано на шкільну пошту учня. Поточний пароль залишився чинним.')
         return redirect('accounts:reset_request')
     return render(request, 'accounts/reset_request.html')
 
 
-@login_required
-def profile_view(request):
-    form = PasswordChangeForm(request.POST or None, user=request.user)
+@never_cache
+@sensitive_post_parameters()
+@require_http_methods(["GET", "POST"])
+def reset_password(request, user_id, token):
+    user = User.objects.filter(pk=user_id).first()
+    if not _ordinary_reset_user(user) or not default_token_generator.check_token(user, token):
+        messages.error(request, 'Посилання недійсне або прострочене.')
+        return redirect('accounts:login')
+    form = PasswordChangeForm(request.POST or None, user=user)
     if request.method == 'POST' and form.is_valid():
+        with transaction.atomic():
+            user = User.objects.select_for_update().filter(pk=user_id).first()
+            if not _ordinary_reset_user(user) or not default_token_generator.check_token(user, token):
+                return redirect('accounts:login')
+            user.set_password(form.cleaned_data['new_password'])
+            user.must_change_password = False
+            user.save(update_fields=['password', 'must_change_password'])
+            AuditLog.objects.create(action='password_reset', email=user.email, user=user)
+        if request.user.is_authenticated:
+            logout(request)
+        messages.success(request, 'Пароль оновлено. Увійдіть з новим паролем.')
+        return redirect('accounts:login')
+    return render(request, 'accounts/reset_password.html', {'form': form})
+
+
+@login_required
+@sensitive_post_parameters()
+def profile_view(request):
+    form = PasswordChangeForm(request.POST or None, user=request.user, require_current=not request.user.must_change_password)
+    if request.method == 'POST' and not consume('profile-password', str(request.user.pk), 10, 900):
+        messages.error(request, 'Забагато запитів. Спробуйте пізніше.')
+    elif request.method == 'POST' and form.is_valid():
         request.user.set_password(form.cleaned_data['new_password'])
         request.user.must_change_password = False
         request.user.save(update_fields=['password', 'must_change_password'])
@@ -319,8 +356,7 @@ def profile_view(request):
 
 @login_required
 def role_management(request):
-    if request.user.email.casefold() != PRIMARY_ADMIN_EMAIL:
-        from django.core.exceptions import PermissionDenied
+    if not primary_admin(request.user) or (request.method == 'POST' and not may_write(request.user)):
         raise PermissionDenied
 
     role_choices = list(User.Role.choices)
@@ -344,7 +380,7 @@ def role_management(request):
                 # Application roles are independent from the primary administrator's privileges.
                 target.save(update_fields=['role', 'additional_roles'])
             else:
-                target.is_staff = target.has_role(User.Role.SECRETARY)
+                target.is_staff = False
                 target.is_superuser = False
                 target.save(update_fields=['role', 'additional_roles', 'is_staff', 'is_superuser'])
             AuditLog.objects.create(

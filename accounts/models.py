@@ -127,25 +127,6 @@ def seed_default_commissions():
                 slug=slug,
                 defaults={'name': name, 'description': description, 'sort_order': index, 'is_hidden': False},
             )
-            if not created:
-                changed = False
-                if commission.name != name:
-                    commission.name = name
-                    changed = True
-                if commission.description != description:
-                    commission.description = description
-                    changed = True
-                if commission.sort_order != index:
-                    commission.sort_order = index
-                    changed = True
-                if commission.is_hidden:
-                    commission.is_hidden = False
-                    changed = True
-                if changed:
-                    commission.save(update_fields=['name', 'description', 'sort_order', 'is_hidden'])
-            else:
-                commission.sort_order = index
-                commission.save(update_fields=['sort_order'])
     except Exception:
         return
 
@@ -265,3 +246,10 @@ class EmailVerification(models.Model):
 
     def __str__(self) -> str:
         return f'Email verification for {self.user.email}'
+
+
+class AuthThrottle(models.Model):
+    """Short-lived counters shared by the application workers."""
+    key = models.CharField(max_length=64, primary_key=True)
+    count = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)

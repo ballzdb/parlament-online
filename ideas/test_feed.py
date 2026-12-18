@@ -78,8 +78,8 @@ class ParliamentFeedTests(TestCase):
         self.assertNotContains(self.client.get('/'), post.title)
         self.assertEqual(self.client.get(self.url('photo', photo.pk)).status_code, 302)
         self.client.force_login(self.unverified)
-        self.assertEqual(self.client.get(self.url('photo', photo.pk)).status_code, 404)
-        self.assertEqual(self.client.get(self.url('')).status_code, 403)
+        self.assertRedirects(self.client.get(self.url('photo', photo.pk)), '/accounts/verification-pending/', fetch_redirect_response=False)
+        self.assertEqual(self.client.get(self.url('')).status_code, 302)
 
     def test_student_and_other_member_cannot_modify(self):
         post = self.create_post()

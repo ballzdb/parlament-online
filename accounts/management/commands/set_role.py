@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.core.management.base import BaseCommand, CommandError
 
-from accounts.models import AuditLog, User
+from accounts.models import AuditLog, PRIMARY_ADMIN_EMAIL, User
 
 
 class Command(BaseCommand):
@@ -22,8 +22,10 @@ class Command(BaseCommand):
         previous_role = user.role
         user.role = role
         user.additional_roles = []
-        user.is_staff = role == User.Role.SECRETARY
-        user.save(update_fields=['role', 'additional_roles', 'is_staff'])
+        if user.email.casefold() != PRIMARY_ADMIN_EMAIL.casefold():
+            user.is_staff = False
+            user.is_superuser = False
+        user.save(update_fields=['role', 'additional_roles', 'is_staff', 'is_superuser'])
 
         AuditLog.objects.create(
             action='role_changed',

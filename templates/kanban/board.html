@@ -17,7 +17,7 @@
         {% for card in column.cards %}
           <article class="kanban-card">
             <a class="task-title" href="{% url 'kanban:card_detail' card.pk %}">{{ card.title }}</a>
-            {% if card.image_url %}<img src="{{ card.image_url }}" alt="Зображення до завдання: {{ card.title }}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;max-height:130px;object-fit:cover;border-radius:9px;">{% endif %}
+            {% if card.image_url %}<a class="event-media-caption" href="{{ card.image_url }}" target="_blank" rel="noopener noreferrer nofollow">Відкрити зовнішнє зображення ↗</a>{% endif %}
             <p>{{ card.description|default:'Опис поки не додано'|truncatechars:150 }}</p>
             {% if card.reference_url %}<a href="{{ card.reference_url }}" target="_blank" rel="noopener noreferrer">Матеріали ↗</a>{% endif %}
             <div class="task-meta"><span>Комісія: {{ card.commission.name }}</span><span>Відповідальний: {% if card.assignee %}{{ card.assignee.display_name|default:card.assignee.email }}{% else %}Не призначено{% endif %}</span>{% if card.due_date %}<span>До: {{ card.due_date|date:'d.m.Y' }}</span>{% endif %}</div>

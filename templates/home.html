@@ -23,26 +23,25 @@
 
   <section class="home-section">
     <div class="home-section-heading"><div><p class="eyebrow">КАЛЕНДАР</p><h2 id="home-events-title">Найближчі події</h2></div><a href="{% url 'ideas:events' %}">Усі події та архів <span aria-hidden="true">→</span></a></div>
+    {% if not can_read_events %}<div class="empty-state">Розклад подій доступний після підтвердження шкільної пошти. <a href="{% url 'accounts:login' %}?next={% url 'ideas:events' %}">Увійти</a></div>{% else %}
     {% if can_edit_events %}<div class="feed-actions"><a class="btn" href="{% url 'ideas:event_create_standalone' %}">＋ Створити подію</a></div>{% endif %}
     <div class="grid event-preview-grid">
       {% for event in events %}
-        <article class="card event-preview{% if forloop.first %} event-preview-featured{% endif %}">
-          {% if event.image_url %}<img src="{{ event.image_url }}" alt="Зображення події: {{ event.title }}" loading="lazy" referrerpolicy="no-referrer">{% else %}<div class="event-placeholder" aria-hidden="true"><span>КАЛЕНДАР</span><strong>{{ event.starts_at|date:'d' }}</strong><span>{{ event.starts_at|date:'M' }}</span></div>{% endif %}
-          <div class="event-preview-copy">
-            {% if forloop.first %}<span class="event-feature-label">НАЙБЛИЖЧА ПОДІЯ</span>{% endif %}
-            <div class="meta event-date">{{ event.starts_at|date:'d.m.Y' }} · {{ event.starts_at|date:'H:i' }}</div>
-            <h3><a href="{% url 'ideas:event_detail' event.pk %}">{{ event.title }}</a></h3>
-            {% if event.description %}<p>{{ event.description|truncatewords:35 }}</p>{% endif %}
-            <div class="event-preview-meta">
-              {% if event.organiser %}<span>{{ event.organiser }}</span>{% endif %}
-              {% if event.participating_classes %}<span>Класи: {{ event.participating_classes }}</span>{% endif %}
-            </div>
-            <a class="event-preview-link" href="{% url 'ideas:event_detail' event.pk %}">Детальніше про подію <span aria-hidden="true">→</span></a>
-          </div>
-        </article>
+        {% include 'ideas/home_event_card.html' with featured=forloop.first %}
       {% empty %}<div class="empty-state">Найближчих подій поки немає. Коли парламент опублікує новий захід, він з’явиться тут.</div>{% endfor %}
     </div>
+    {% endif %}
   </section>
+
+  {% if recent_events %}
+  <section class="home-section recent-event-section">
+    <div class="home-section-heading"><div><p class="eyebrow">ФОТО ТА ВІДЕОЗВІТИ</p><h2>Нещодавні події</h2></div><a href="{% url 'ideas:events' %}">Усі заходи →</a></div>
+    <div class="grid event-preview-grid">
+      {% for event in recent_events %}{% include 'ideas/home_event_card.html' with past=True %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  <script defer src="{% static 'js/event-media.js' %}"></script>
 
   <section class="home-stats" aria-label="Показники платформи">
     <article class="card stat-card"><span class="stat-icon" aria-hidden="true">↗</span><div class="meta">Опубліковані ідеї</div><strong>{{ stats.idea_count }}</strong><span class="stat-foot">Пропозиції, відкриті для учнів</span></article>
@@ -96,7 +95,7 @@
     <div class="home-list">
       {% for idea in ideas %}
         <article class="card idea-preview">
-          <div class="idea-preview-main"><h3><a href="{% url 'ideas:detail' idea.pk %}">{{ idea.title }}</a></h3><p>{{ idea.body|truncatewords:28 }}</p><div class="meta">{{ idea.author.display_name|default:'Учень' }} · {{ idea.created_at|date:'d.m.Y' }}</div></div>
+          <div class="idea-preview-main"><h3><a href="{% url 'ideas:detail' idea.pk %}">{{ idea.title }}</a></h3><p>{{ idea.body|truncatewords:28 }}</p><div class="meta">{% if user.is_authenticated %}{{ idea.author.display_name|default:'Учень' }}{% else %}Учень{% endif %} · {{ idea.created_at|date:'d.m.Y' }}</div></div>
           <div class="idea-preview-votes"><strong>{{ idea.vote_count }}</strong><span>голосів</span></div>
         </article>
       {% empty %}<div class="empty-state">Опублікованих ідей поки немає. Саме час започаткувати першу.</div>{% endfor %}

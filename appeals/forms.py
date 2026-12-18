@@ -6,6 +6,8 @@ from .models import Appeal
 
 
 class AppealForm(forms.ModelForm):
+    body = forms.CharField(label='Повідомлення', max_length=4000, widget=forms.Textarea(attrs={'rows': 6}))
+
     class Meta:
         model = Appeal
         fields = ['kind', 'subject', 'body', 'visibility']
@@ -27,13 +29,27 @@ class AppealForm(forms.ModelForm):
 
 
 class AppealStaffForm(forms.ModelForm):
+    public_answer = forms.CharField(label='Відповідь автору', required=False, max_length=4000, widget=forms.Textarea(attrs={'rows': 5}))
+
     class Meta:
         model = Appeal
-        fields = ['status', 'public_answer']
+        fields = ['status', 'public_answer', 'public_approved']
         labels = {
             'status': 'Стан звернення',
             'public_answer': 'Відповідь автору',
+            'public_approved': 'Дозволити публікацію після перевірки тексту й відповіді',
         }
         widgets = {
             'public_answer': forms.Textarea(attrs={'rows': 5}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.visibility != Appeal.Visibility.PUBLIC:
+            self.fields.pop('public_approved', None)
+
+    def clean(self):
+        data = super().clean()
+        if self.instance.visibility != Appeal.Visibility.PUBLIC:
+            self.instance.public_approved = False
+        return data

@@ -4,6 +4,11 @@ from django.conf import settings
 from django.db import models
 
 
+class AppealQuerySet(models.QuerySet):
+    def publicly_visible(self):
+        return self.filter(visibility="public", public_approved=True)
+
+
 class Appeal(models.Model):
     class Kind(models.TextChoices):
         REVIEW = 'review', 'Відгук'
@@ -25,7 +30,9 @@ class Appeal(models.Model):
     kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.REVIEW)
     subject = models.CharField(max_length=200)
     body = models.TextField()
-    visibility = models.CharField(max_length=20, choices=Visibility.choices, default=Visibility.PUBLIC)
+    visibility = models.CharField(max_length=20, choices=Visibility.choices, default=Visibility.PRIVATE)
+    public_approved = models.BooleanField(default=False, db_index=True)
+    objects = AppealQuerySet.as_manager()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
     public_answer = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

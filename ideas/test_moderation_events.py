@@ -11,14 +11,17 @@ from moderation.models import ModerationEntry
 class IdeaModerationWorkflowTests(TestCase):
     def setUp(self):
         self.student = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='student@khul.ukr.education', password='Password123',
             display_name='Учень', is_active=True,
         )
         self.secretary = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='secretary@khul.ukr.education', password='Password123',
             display_name='Секретар', role=User.Role.SECRETARY, is_active=True,
         )
         self.moderator = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='moderator@khul.ukr.education', password='Password123',
             display_name='Модератор', role=User.Role.COMMISSION_HEAD, is_active=True,
         )
@@ -66,6 +69,7 @@ class IdeaModerationWorkflowTests(TestCase):
     def test_unassigned_moderator_cannot_approve(self):
         idea = Idea.objects.create(title='Ініціатива', body='Опис', author=self.student)
         other = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='other@khul.ukr.education', password='Password123',
             role=User.Role.COMMISSION_HEAD, is_active=True,
         )
@@ -130,6 +134,7 @@ class IdeaModerationWorkflowTests(TestCase):
 class EventArchiveTests(TestCase):
     def setUp(self):
         self.member = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='member@khul.ukr.education', password='Password123',
             role=User.Role.MEMBER, is_active=True,
         )
@@ -145,6 +150,8 @@ class EventArchiveTests(TestCase):
         )
 
     def test_past_event_appears_in_archive_with_report(self):
+        self.assertEqual(self.client.get('/ideas/events/').status_code, 302)
+        self.client.force_login(self.member)
         response = self.client.get('/ideas/events/')
         self.assertContains(response, 'Благодійний ярмарок')
         self.assertContains(response, 'Учнівський парламент')
@@ -153,26 +160,29 @@ class EventArchiveTests(TestCase):
         self.assertContains(response, 'Зібрані кошти')
 
     def test_event_detail_and_edit_permissions(self):
-        response = self.client.get(f'/ideas/events/{self.event.pk}/')
-        self.assertContains(response, 'Благодійний ярмарок')
+        self.assertEqual(self.client.get(f'/ideas/events/{self.event.pk}/').status_code, 302)
         self.assertEqual(self.client.get(f'/ideas/events/{self.event.pk}/edit/').status_code, 302)
         self.client.force_login(self.member)
+        self.assertContains(self.client.get(f'/ideas/events/{self.event.pk}/'), 'Благодійний ярмарок')
         self.assertEqual(self.client.get(f'/ideas/events/{self.event.pk}/edit/').status_code, 200)
 
 
 class TemporaryRestrictionTests(TestCase):
     def setUp(self):
         self.student = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='restricted@khul.ukr.education', password='Password123',
             display_name='Учень', is_active=True,
             restricted_until=timezone.now() + timedelta(days=2),
             restriction_reason='Повторний спам у пропозиціях.',
         )
         self.member = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='member@khul.ukr.education', password='Password123',
             role=User.Role.MEMBER, is_active=True,
         )
         self.secretary = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='sanctions-secretary@khul.ukr.education', password='Password123',
             role=User.Role.SECRETARY, is_active=True,
         )

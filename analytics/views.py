@@ -10,7 +10,8 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from accounts.models import PRIMARY_ADMIN_EMAIL, User
+from accounts.models import User
+from accounts.security import primary_admin
 from appeals.models import Appeal
 from ideas.models import Idea, IdeaVote
 
@@ -18,7 +19,7 @@ from .models import EventLog, PageView
 
 
 def _admin_only(request):
-    if request.user.email.casefold() != PRIMARY_ADMIN_EMAIL:
+    if not primary_admin(request.user):
         raise PermissionDenied
 
 

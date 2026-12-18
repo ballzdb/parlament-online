@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -81,7 +82,10 @@ def moderate_idea(request, pk):
     if action == 'assign':
         if not is_secretary:
             raise PermissionDenied
-        moderator_id = request.POST.get('moderator')
+        try:
+            moderator_id = int(request.POST.get('moderator', ''))
+        except (TypeError, ValueError):
+            raise Http404
         moderator = get_object_or_404(User, pk=moderator_id, is_active=True)
         if not moderator.has_role(*MODERATOR_ROLES):
             raise PermissionDenied
@@ -195,6 +199,8 @@ def sanctions(request):
 @requires_roles(*MODERATOR_ROLES)
 def clear_sanction(request, pk):
     student = get_object_or_404(User, pk=pk)
+    if student.is_superuser or student.is_staff:
+        raise PermissionDenied
     student.restricted_until = None
     student.restriction_reason = ''
     student.restricted_by = None
