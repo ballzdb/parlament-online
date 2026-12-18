@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.test import TestCase
 from django.urls import reverse
 
@@ -8,6 +9,7 @@ from ideas.models import Idea
 class IdeaCatalogueTests(TestCase):
     def setUp(self):
         self.author = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='catalogue@example.com',
             password='Password123',
             display_name='Автор ідей',

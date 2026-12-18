@@ -1,3 +1,4 @@
+from django.utils import timezone
 import csv
 from django.test import TestCase
 
@@ -9,11 +10,13 @@ from ideas.models import Idea
 class AnalyticsDashboardTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(
+            email_verified_at=timezone.now(), is_staff=True, is_superuser=True,
             email=PRIMARY_ADMIN_EMAIL,
             password='Password123',
             is_active=True,
         )
         self.member = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='member@khul.ukr.education',
             password='Password123',
             role=User.Role.MEMBER,

@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.test import TestCase
 
 from accounts.models import User
@@ -8,6 +9,7 @@ from .models import Appeal
 class AppealSubmissionTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='student@khul.ukr.education',
             password='Password123!',
             display_name='Учениця Тестова',
@@ -32,6 +34,11 @@ class AppealSubmissionTests(TestCase):
         self.assertEqual(appeal.status, Appeal.Status.NEW)
 
         self.client.logout()
+        self.assertNotContains(self.client.get('/appeals/'), appeal.subject)
+        secretary = User.objects.create_user(email='reviewer@khul.ukr.education', password='TestPass123!', is_active=True, email_verified_at=timezone.now(), role=User.Role.SECRETARY)
+        self.client.force_login(secretary)
+        self.client.post(f'/appeals/{appeal.pk}/manage/', {'status': Appeal.Status.NEW, 'public_approved': 'on'})
+        self.client.logout()
         response = self.client.get('/appeals/')
         self.assertContains(response, appeal.subject)
         self.assertContains(response, 'Авторство приховане')
@@ -44,11 +51,12 @@ class AppealSubmissionTests(TestCase):
 
     def test_student_sees_public_appeals_and_own_private_appeals(self):
         other_user = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='other@khul.ukr.education',
             password='Password123!',
             is_active=True,
         )
-        public_appeal = Appeal.objects.create(author=other_user, subject='Публічне', body='Видиме')
+        public_appeal = Appeal.objects.create(author=other_user, subject='Публічне', body='Видиме', visibility=Appeal.Visibility.PUBLIC, public_approved=True)
         own_private_appeal = Appeal.objects.create(
             author=self.user,
             subject='Приватне моє',
@@ -72,6 +80,7 @@ class AppealSubmissionTests(TestCase):
     def test_secretary_can_see_author_of_anonymous_submission(self):
         appeal = Appeal.objects.create(author=self.user, subject='Анонімне звернення', body='Текст')
         secretary = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='secretary@khul.ukr.education',
             password='Password123!',
             is_active=True,
@@ -92,18 +101,21 @@ from ideas.models import Idea
 class ModerationAppealTests(TestCase):
     def setUp(self):
         self.student = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='appeal-author@khul.ukr.education',
             password='Password123',
             display_name='Автор ідеї',
             is_active=True,
         )
         self.other_student = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='other-student@khul.ukr.education',
             password='Password123',
             display_name='Інший учень',
             is_active=True,
         )
         self.secretary = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='appeal-secretary@khul.ukr.education',
             password='Password123',
             display_name='Секретар',
@@ -111,6 +123,7 @@ class ModerationAppealTests(TestCase):
             is_active=True,
         )
         self.member = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='appeal-member@khul.ukr.education',
             password='Password123',
             role=User.Role.MEMBER,
@@ -211,18 +224,21 @@ class ModerationAppealTests(TestCase):
 class AppealPrivacyRegressionTests(TestCase):
     def setUp(self):
         self.author = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='privacy-author@khul.ukr.education',
             password='Password123!',
             display_name='Автор приватного звернення',
             is_active=True,
         )
         self.other = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='privacy-other@khul.ukr.education',
             password='Password123!',
             is_active=True,
             role=User.Role.MEMBER,
         )
         self.secretary = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='privacy-secretary@khul.ukr.education',
             password='Password123!',
             is_active=True,
@@ -238,7 +254,7 @@ class AppealPrivacyRegressionTests(TestCase):
             author=self.author,
             subject='Відкритий відгук',
             body='Цей текст можна показувати.',
-            visibility=Appeal.Visibility.PUBLIC,
+            visibility=Appeal.Visibility.PUBLIC, public_approved=True,
         )
 
     def test_private_appeal_is_hidden_from_anonymous_and_other_students(self):

@@ -10,11 +10,11 @@ from .models import Event, Idea
 
 class StandaloneEventTests(TestCase):
     def setUp(self):
-        self.member = User.objects.create_user(email='event-member@khul.ukr.education',
+        self.member = User.objects.create_user(email_verified_at=timezone.now(), email='event-member@khul.ukr.education',
             password='TestPass123!', is_active=True, role=User.Role.MEMBER)
-        self.student = User.objects.create_user(email='event-student@khul.ukr.education',
+        self.student = User.objects.create_user(email_verified_at=timezone.now(), email='event-student@khul.ukr.education',
             password='TestPass123!', is_active=True)
-        self.admin = User.objects.create_user(email=PRIMARY_ADMIN_EMAIL,
+        self.admin = User.objects.create_user(email_verified_at=timezone.now(), is_staff=True, is_superuser=True, email=PRIMARY_ADMIN_EMAIL,
             password='TestPass123!', is_active=True)
         self.url = reverse('ideas:event_create_standalone')
         self.payload = {
@@ -48,7 +48,7 @@ class StandaloneEventTests(TestCase):
         self.assertEqual(Event.objects.get().created_by, self.admin)
 
     def test_anonymous_and_student_cannot_create(self):
-        self.assertNotContains(self.client.get(reverse('ideas:events')), self.url)
+        self.assertEqual(self.client.get(reverse('ideas:events')).status_code, 302)
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.client.force_login(self.student)
         self.assertNotContains(self.client.get(reverse('ideas:events')), self.url)

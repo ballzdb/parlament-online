@@ -3,7 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.utils import timezone
 
-from accounts.models import User
+from accounts.models import PRIMARY_ADMIN_EMAIL, User
 
 
 REJECTION_CATEGORIES = (
@@ -41,7 +41,7 @@ class TemporaryRestrictionForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         student_ids = [
-            user.pk for user in User.objects.filter(is_active=True) if user.is_student
+            user.pk for user in User.objects.filter(is_active=True) if user.is_student and user.email.casefold() != PRIMARY_ADMIN_EMAIL.casefold() and not user.is_staff and not user.is_superuser and not user.is_parliamentarian and not user.is_moderator
         ]
         self.fields['user'].queryset = User.objects.filter(pk__in=student_ids).order_by(
             'grade', 'class_letter', 'display_name'

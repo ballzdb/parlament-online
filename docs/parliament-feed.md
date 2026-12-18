@@ -1,6 +1,6 @@
 # Parliament activity feed
 
-- Verified signed-in accounts can read approved posts. No public photo URLs or automatic third-party embeds.
+- Verified signed-in accounts can read the event schedule, archive and approved posts. Guests never receive event details. No public photo URLs or automatic third-party embeds.
 - Members, commission heads and secretaries submit posts with optional event, HTTPS video and material links, and up to three photos. New uploads replace prior photos.
 - A different secretary or moderator approves content after checking consent, safety and links. Edits hide the post until reapproved; moderators can unpublish or remove it. Author and reviewer can access nonpublic content.
 - JPEG/PNG/WebP images are decoded, resized, re-encoded as JPEG without metadata, and stored in PostgreSQL (up to 300 KiB per photo). This avoids Render ephemeral storage and extra hosting accounts. Monitor database usage and backup retention; deletion does not immediately purge backups. No video file uploads.

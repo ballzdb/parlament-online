@@ -12,7 +12,8 @@ from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from accounts.models import AuditLog, Commission, PRIMARY_ADMIN_EMAIL, User
+from accounts.models import AuditLog, Commission, User
+from accounts.security import consume, may_write, primary_admin, verified
 from appeals.models import Appeal
 from .forms import EventCreateForm, IdeaForm, IdeaStatusForm
 from .models import Event, Idea, IdeaVote
@@ -25,26 +26,26 @@ PARLIAMENT_ROLES = (User.Role.MEMBER, User.Role.COMMISSION_HEAD, User.Role.SECRE
 
 
 def can_manage_ideas(user):
-    if not user.is_authenticated:
-        return False
-    is_admin = user.email.casefold() == PRIMARY_ADMIN_EMAIL or user.is_staff or user.is_superuser
-    return is_admin or user.has_role(User.Role.MODERATOR, *PARLIAMENT_ROLES)
+    return may_write(user) and (primary_admin(user) or user.has_role(User.Role.MODERATOR, *PARLIAMENT_ROLES))
 
 
 def home(request):
     ideas = Idea.objects.filter(moderation_status=Idea.ModerationStatus.APPROVED).select_related('commission', 'author').order_by('-created_at')[:6]
-    appeals = Appeal.objects.filter(visibility=Appeal.Visibility.PUBLIC).order_by('-created_at')[:5]
+    appeals = Appeal.objects.publicly_visible().order_by('-created_at')[:5]
     now = timezone.now()
-    events = attach_event_media(request.user, Event.objects.filter(starts_at__gte=now).select_related('created_by', 'source_idea')[:6])
-    recent_events = attach_event_media(request.user, Event.objects.filter(starts_at__lt=now).select_related('created_by', 'source_idea').order_by('-starts_at', '-pk')[:3])
+    events = recent_events = []
+    if verified(request.user):
+        events = attach_event_media(request.user, Event.objects.filter(starts_at__gte=now).select_related('created_by', 'source_idea')[:6])
+        recent_events = attach_event_media(request.user, Event.objects.filter(starts_at__lt=now).select_related('created_by', 'source_idea').order_by('-starts_at', '-pk')[:3])
     context = {
         'ideas': ideas,
         'appeals': appeals,
         'events': events,
+        'can_read_events': verified(request.user),
         'recent_events': recent_events,
         'stats': {
             'idea_count': Idea.objects.filter(moderation_status=Idea.ModerationStatus.APPROVED).count(),
-            'appeal_count': Appeal.objects.filter(visibility=Appeal.Visibility.PUBLIC).count(),
+            'appeal_count': Appeal.objects.publicly_visible().count(),
         },
     }
     context.update(feed_context(request.user))
@@ -95,6 +96,9 @@ def idea_create(request):
     if request.method == 'POST':
         form = IdeaForm(request.POST)
         if form.is_valid():
+            if not consume('idea-submission', str(request.user.pk), 20, 86400):
+                messages.error(request, 'До 20 ідей на добу. Спробуйте пізніше.')
+                return redirect('ideas:list')
             idea = form.save(commit=False)
             idea.author = request.user
             idea.moderation_status = Idea.ModerationStatus.PENDING
@@ -109,7 +113,7 @@ def idea_create(request):
 
 def idea_detail(request, pk):
     idea = get_object_or_404(Idea.objects.select_related('author', 'commission', 'assigned_moderator'), pk=pk)
-    is_parliamentarian = request.user.is_authenticated and request.user.has_role(*PARLIAMENT_ROLES)
+    is_parliamentarian = may_write(request.user) and request.user.has_role(*PARLIAMENT_ROLES)
     can_delete = can_manage_ideas(request.user)
     if idea.moderation_status != Idea.ModerationStatus.APPROVED and idea.author_id != request.user.pk and not can_delete:
         raise Http404
@@ -126,6 +130,9 @@ def idea_detail(request, pk):
                 return redirect('ideas:detail', pk=idea.pk)
         else:
             status_form = IdeaStatusForm(instance=idea)
+
+    if request.method == 'POST' and 'status' in request.POST and not is_parliamentarian:
+        raise PermissionDenied
 
     if request.method == 'POST' and 'vote' in request.POST:
         if not request.user.is_authenticated:
@@ -188,18 +195,14 @@ def event_create(request, pk=None):
 
 
 def can_delete_events(user):
-    return bool(user.is_authenticated and user.is_active and
-                not user.is_temporarily_restricted and
-                user.email.casefold() == PRIMARY_ADMIN_EMAIL.casefold())
+    return may_write(user) and primary_admin(user)
 
 
 def can_edit_events(user):
-    return can_delete_events(user) or bool(
-        user.is_authenticated and user.is_active and
-        not user.is_temporarily_restricted and user.has_role(*PARLIAMENT_ROLES)
-    )
+    return may_write(user) and (primary_admin(user) or user.has_role(*PARLIAMENT_ROLES))
 
 
+@login_required
 def event_list(request):
     now = timezone.now()
     upcoming = Event.objects.filter(starts_at__gte=now).select_related('created_by', 'source_idea')
@@ -207,6 +210,7 @@ def event_list(request):
     return render(request, 'ideas/events.html', {'upcoming_events': upcoming, 'past_events': past, 'can_delete_events': can_delete_events(request.user), 'can_edit_events': can_edit_events(request.user), 'feed_can_write': can_write_feed(request.user)})
 
 
+@login_required
 def event_detail(request, pk):
     event = get_object_or_404(Event.objects.select_related('created_by', 'source_idea'), pk=pk)
     attach_event_media(request.user, [event])
@@ -259,15 +263,10 @@ def idea_delete(request, pk):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied
 
-    idea = get_object_or_404(Idea, pk=pk)
-    title = idea.title
-    idea_id = idea.pk
-    AuditLog.objects.create(
-        action='idea_deleted',
-        email=request.user.email,
-        user=request.user,
-        details=f'Idea #{idea_id} "{title}" deleted by {request.user.email}',
-    )
-    idea.delete()
+    with transaction.atomic():
+        idea = get_object_or_404(Idea.objects.select_for_update(), pk=pk)
+        AuditLog.objects.create(action='idea_deleted', email=request.user.email, user=request.user,
+                                details=f'Idea #{idea.pk} deleted')
+        idea.delete()
     messages.success(request, 'Ідею видалено.')
     return redirect('ideas:list')

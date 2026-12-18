@@ -64,7 +64,7 @@ class EventMediaTests(TestCase):
                 user.restricted_until = timezone.now()+timedelta(days=1)
                 user.save(update_fields=['restricted_until'])
             self.client.force_login(user)
-            self.assertEqual(self.client.post(self.url(self.event), {'video_url':self.video, 'consent':'on'}).status_code, 403)
+            self.assertEqual(self.client.post(self.url(self.event), {'video_url':self.video, 'consent':'on'}).status_code, 302 if user == self.unverified else 403)
         self.assertFalse(ParliamentPost.objects.exists())
 
     def test_home_and_detail_only_show_published_media_to_verified_users(self):
@@ -87,6 +87,7 @@ class EventMediaTests(TestCase):
         self.assertNotContains(self.client.get('/'), photo_url)
         self.assertNotContains(self.client.get('/'), self.video)
         self.client.force_login(self.unverified)
+        self.assertRedirects(self.client.get('/'), '/accounts/verification-pending/', fetch_redirect_response=False)
         self.assertNotContains(self.client.get('/'), photo_url)
         self.assertNotContains(self.client.get('/'), self.video)
 

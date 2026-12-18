@@ -25,7 +25,7 @@ class RegistrationForm(forms.Form):
         email = normalize_email(self.cleaned_data.get('email'))
         if not is_allowed_email(email):
             raise forms.ValidationError('Реєстрація доступна лише для пошти @khul.ukr.education.')
-        if User.objects.filter(email__iexact=email, is_active=True).exists():
+        if User.objects.filter(email__iexact=email, email_verified_at__isnull=False).exists():
             raise forms.ValidationError('Користувач з такою поштою вже існує.')
         return email
 
@@ -48,6 +48,7 @@ class RegistrationForm(forms.Form):
 
 
 class EmailAuthenticationForm(AuthenticationForm):
+    password = forms.CharField(label='Пароль', max_length=128, strip=False, widget=forms.PasswordInput())
     username = forms.EmailField(label='Електронна пошта')
     remember_me = forms.BooleanField(label='Запам’ятати мене на 30 днів', required=False)
 
@@ -70,12 +71,18 @@ class PasswordChangeForm(forms.Form):
     new_password = forms.CharField(widget=forms.PasswordInput, min_length=8, max_length=128, label='Новий пароль')
     new_password_confirm = forms.CharField(widget=forms.PasswordInput, min_length=8, max_length=128, label='Підтвердження нового пароля')
 
-    def __init__(self, *args, user=None, **kwargs):
+    def __init__(self, *args, user=None, require_current=False, **kwargs):
         self.user = user
+        self.require_current = require_current
         super().__init__(*args, **kwargs)
+        if require_current:
+            self.fields['current_password'] = forms.CharField(label='Поточний пароль', widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}), max_length=128)
+            self.order_fields(['current_password', 'new_password', 'new_password_confirm'])
 
     def clean(self):
         data = super().clean()
+        if self.require_current and not self.user.check_password(data.get('current_password') or ''):
+            self.add_error('current_password', 'Невірний поточний пароль.')
         new_password = data.get('new_password')
         confirm = data.get('new_password_confirm')
         if new_password and confirm and new_password != confirm:
@@ -86,3 +93,20 @@ class PasswordChangeForm(forms.Form):
             except forms.ValidationError as exc:
                 self.add_error('new_password', exc)
         return data
+
+
+
+class EmailVerificationForm(PasswordChangeForm):
+    """Allow the mailbox owner to confirm/correct pre-registration profile data."""
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, user=user, **kwargs)
+        if (user and user.role == User.Role.STUDENT and not user.additional_roles
+                and not user.is_staff and not user.is_superuser):
+            self.fields['display_name'] = forms.CharField(label='Ім’я', max_length=120, initial=user.display_name)
+            self.fields['school_class'] = forms.CharField(label='Клас', max_length=12,
+                initial=f'{user.grade or ""}{"-" + user.class_letter if user.class_letter else ""}')
+            self.order_fields(['display_name', 'school_class', 'new_password', 'new_password_confirm'])
+
+    def clean_school_class(self):
+        return RegistrationForm.clean_school_class(self)

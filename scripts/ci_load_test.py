@@ -55,7 +55,8 @@ def seed(path):
     ])
     Appeal.objects.bulk_create([
         Appeal(author=users[i], subject=f'Synthetic appeal {i}', body='Synthetic test content.',
-               visibility=Appeal.Visibility.PUBLIC if i % 2 == 0 else Appeal.Visibility.PRIVATE)
+               visibility=Appeal.Visibility.PUBLIC if i % 2 == 0 else Appeal.Visibility.PRIVATE,
+               public_approved=(i % 2 == 0))
         for i in range(20)
     ])
     sessions = []

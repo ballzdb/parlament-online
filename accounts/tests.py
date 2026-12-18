@@ -101,7 +101,7 @@ class AccountFlowTests(TestCase):
         self.assertContains(response, 'заблоковано на 15 хвилин')
 
     def test_create_secretary_command(self):
-        kw = {'email': 'secretary@example.com', pw_key: 'Secret123!', 'name': 'Secretary'}
+        kw = {'email': 'secretary@example.com', pw_key: 'Cobalt!Ridge27_Test', 'name': 'Secretary'}
         call_command('create_secretary', **kw)
         user = User.objects.get(email='secretary@example.com')
         self.assertTrue(user.is_active)
@@ -122,7 +122,9 @@ class AccountFlowTests(TestCase):
         self.assertRedirects(blocked, '/accounts/verification-pending/')
         import re
         verify_url = re.search(r'https?://[^\s]+', mail.outbox[-1].body).group(0)
-        verified = self.client.get(verify_url)
+        self.assertEqual(self.client.get(verify_url).status_code, 200)
+        self.assertIsNone(User.objects.get(email='student@khul.ukr.education').email_verified_at)
+        verified = self.client.post(verify_url, {'new_password': 'Cobalt!Ridge27_Test', 'new_password_confirm': 'Cobalt!Ridge27_Test', 'display_name': 'Student', 'school_class': '9-А'})
         self.assertRedirects(verified, '/accounts/login/')
         user = User.objects.get(email='student@khul.ukr.education')
         self.assertIsNotNone(user.email_verified_at)
@@ -165,7 +167,7 @@ class AccountFlowTests(TestCase):
     def test_login_accepts_email_with_spaces_and_different_case(self):
         User.objects.create_user(
             email='student@khul.ukr.education',
-            **{pw_key: 'Cobalt!Ridge27_Test', display_key: 'Student', 'grade': 9, 'class_letter': 'A', 'is_active': True},
+            **{pw_key: 'Cobalt!Ridge27_Test', display_key: 'Student', 'grade': 9, 'class_letter': 'A', 'is_active': True, 'email_verified_at': timezone.now()},
         )
         response = self.client.post('/accounts/login/', {username_key: '  STUDENT@KHUL.UKR.EDUCATION  ', pw_key: 'Cobalt!Ridge27_Test'})
         self.assertEqual(response.status_code, 302)
@@ -213,24 +215,24 @@ class CommissionAndSettingsTests(TestCase):
         self.assertNotIn('Ми в соцмережах', html)
 
 
-class RoleManagementTests(TestCase):
+class RoleCommandAndPasswordRecoveryTests(TestCase):
     def test_set_role_command_updates_user_and_audit_log(self):
-        user = User.objects.create_user(email='student@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
+        user = User.objects.create_user(email_verified_at=timezone.now(), email='student@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
         call_command('set_role', email='student@khul.ukr.education', role='secretary')
         user.refresh_from_db()
         self.assertEqual(user.role, User.Role.SECRETARY)
-        self.assertTrue(user.is_staff)
+        self.assertFalse(user.is_staff)
         self.assertTrue(AuditLog.objects.filter(email=user.email, action='role_changed').exists())
 
     def test_student_can_not_access_admin(self):
-        user = User.objects.create_user(email='student@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
+        user = User.objects.create_user(email_verified_at=timezone.now(), email='student@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
         self.client.force_login(user)
         response = self.client.get('/admin/')
         self.assertEqual(response.status_code, 302)
 
     def test_only_secretary_can_reset_another_users_password(self):
-        target = User.objects.create_user(email='student@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
-        student = User.objects.create_user(email='other@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
+        target = User.objects.create_user(email_verified_at=timezone.now(), email='student@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
+        student = User.objects.create_user(email_verified_at=timezone.now(), email='other@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
         self.client.force_login(student)
 
         response = self.client.post('/accounts/reset/', {'email': target.email})
@@ -239,25 +241,30 @@ class RoleManagementTests(TestCase):
         target.refresh_from_db()
         self.assertTrue(target.check_password('Cobalt!Ridge27_Test'))
 
-    def test_secretary_reset_generates_temporary_password_and_requires_change(self):
-        target = User.objects.create_user(email='student@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
-        secretary = User.objects.create_user(email='secretary@khul.ukr.education', **{pw_key: 'Cobalt!Ridge27_Test', 'is_active': True})
-        secretary.role = User.Role.SECRETARY
-        secretary.is_staff = True
-        secretary.save(update_fields=['role', 'is_staff'])
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_secretary_sends_password_reset_link_without_learning_password(self):
+        import re
+        target = User.objects.create_user(email='student@khul.ukr.education', password='Cobalt!Ridge27_Test', is_active=True, email_verified_at=timezone.now())
+        secretary = User.objects.create_user(email='secretary@khul.ukr.education', password='Cobalt!Ridge27_Test', is_active=True, email_verified_at=timezone.now(), role=User.Role.SECRETARY)
         self.client.force_login(secretary)
-
         response = self.client.post('/accounts/reset/', {'email': target.email}, follow=True)
-
-        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Посилання надіслано')
         target.refresh_from_db()
-        self.assertTrue(target.must_change_password)
-        self.assertFalse(target.check_password('Cobalt!Ridge27_Test'))
+        self.assertTrue(target.check_password('Cobalt!Ridge27_Test'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [target.email])
+        self.assertTrue(AuditLog.objects.filter(action='password_reset_requested', user=target).exists())
+        url = re.search(r'https?://[^\s]+', mail.outbox[0].body).group(0)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(url, {'new_password': 'Permanent123!', 'new_password_confirm': 'Permanent123!'})
+        target.refresh_from_db()
+        self.assertTrue(target.check_password('Permanent123!'))
+        self.assertRedirects(self.client.get(url), '/accounts/login/')
         self.assertTrue(AuditLog.objects.filter(action='password_reset', user=target).exists())
-        self.assertContains(response, f'Тимчасовий пароль для {target.email}:')
 
     def test_user_can_change_temporary_password_without_being_logged_out(self):
-        user = User.objects.create_user(email='student@khul.ukr.education', **{pw_key: 'Temporary123!', 'is_active': True})
+        user = User.objects.create_user(email_verified_at=timezone.now(), email='student@khul.ukr.education', **{pw_key: 'Temporary123!', 'is_active': True})
         user.must_change_password = True
         user.save(update_fields=['must_change_password'])
         self.client.force_login(user)
@@ -279,6 +286,7 @@ class RoleManagementTests(TestCase):
 class RoleManagementTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(
+            email_verified_at=timezone.now(), is_staff=True, is_superuser=True,
             email='ye74@khul.ukr.education',
             password='Cobalt!Ridge27_Test',
             is_active=True,
@@ -286,6 +294,7 @@ class RoleManagementTests(TestCase):
         self.admin.role = User.Role.SECRETARY
         self.admin.save(update_fields=['role'])
         self.student = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='student@khul.ukr.education',
             password='Cobalt!Ridge27_Test',
             display_name='Учень',
@@ -342,7 +351,7 @@ class RoleManagementTests(TestCase):
         self.client.post('/accounts/roles/', {'user_id': self.admin.pk, 'roles': ['superuser']})
         self.admin.refresh_from_db()
         self.assertEqual(self.admin.role, User.Role.SECRETARY)
-        self.assertFalse(self.admin.is_superuser)
+        self.assertTrue(self.admin.is_superuser)
 
     def test_primary_admin_can_assign_moderator_role(self):
         self.client.force_login(self.admin)
@@ -362,6 +371,7 @@ class RoleManagementTests(TestCase):
 class LogoutMethodTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='logout-user@khul.ukr.education',
             password='Cobalt!Ridge27_Test',
             is_active=True,

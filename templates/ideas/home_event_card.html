@@ -2,7 +2,7 @@
   {% if event.preview_photo_post or event.preview_video_post or event.preview_link_post %}
     {% include 'ideas/event_media_preview.html' %}
   {% elif event.image_url %}
-    <img src="{{ event.image_url }}" alt="Зображення події: {{ event.title }}" loading="lazy" referrerpolicy="no-referrer">
+    <a class="event-media-caption" href="{{ event.image_url }}" target="_blank" rel="noopener noreferrer nofollow">Відкрити зовнішнє зображення ↗</a>
   {% else %}
     <div class="event-placeholder" aria-hidden="true"><span>КАЛЕНДАР</span><strong>{{ event.starts_at|date:'d' }}</strong><span>{{ event.starts_at|date:'M' }}</span></div>
   {% endif %}

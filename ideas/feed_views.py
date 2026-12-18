@@ -12,15 +12,14 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from accounts.models import AuditLog, PRIMARY_ADMIN_EMAIL, User
+from accounts.models import AuditLog, User
+from accounts.security import primary_admin, verified
 from .feed_forms import ParliamentPostForm
 from .models import Event, ParliamentPhoto, ParliamentPost
 
 
 def can_read_feed(user):
-    return bool(user.is_authenticated and user.is_active and (
-        user.email_verified_at or (user.is_superuser and user.email.casefold() == PRIMARY_ADMIN_EMAIL.casefold())
-    ))
+    return verified(user)
 
 
 def can_write_feed(user):
@@ -32,7 +31,7 @@ def can_write_feed(user):
 def can_review_feed(user):
     return can_read_feed(user) and not user.is_temporarily_restricted and (
         user.has_role(User.Role.SECRETARY, User.Role.MODERATOR) or
-        (user.is_superuser and user.email.casefold() == PRIMARY_ADMIN_EMAIL.casefold())
+        primary_admin(user)
     )
 
 

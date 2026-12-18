@@ -36,6 +36,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'accounts.middleware.SecurityHeadersMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -114,6 +115,8 @@ ENV = os.getenv('ENV', 'prod' if os.getenv('RENDER') else 'dev').strip().lower()
 if ENV == 'prod':
     if DEBUG:
         raise ImproperlyConfigured('DEBUG must be False when ENV=prod.')
+    if len(SECRET_KEY) < 32 or SECRET_KEY.startswith(('change-this', 'development-only')):
+        raise ImproperlyConfigured('Production requires a strong SECRET_KEY.')
     if not DATABASE_URL or DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
         raise ImproperlyConfigured('Production requires a PostgreSQL DATABASE_URL.')
     if os.getenv('DB_SSL_REQUIRE', 'True').lower() not in {'1', 'true', 'yes'}:
@@ -121,8 +124,7 @@ if ENV == 'prod':
     if '*' in ALLOWED_HOSTS:
         raise ImproperlyConfigured('Production requires explicit ALLOWED_HOSTS.')
 
-# A shared cache is necessary for consistent throttling across workers.
-# Keep local development and existing deployments usable until Redis is configured.
+# Authentication throttles use shared database rows; Redis is optional.
 REDIS_URL = os.getenv('REDIS_URL', '').strip()
 if REDIS_URL:
     CACHES = {'default': {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': REDIS_URL}}
@@ -173,3 +175,8 @@ EMAIL_BACKEND = os.getenv(
 )
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+PASSWORD_RESET_TIMEOUT = 1800
+
+DATA_UPLOAD_MAX_NUMBER_FILES = 3
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 200

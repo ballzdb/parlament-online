@@ -5,7 +5,7 @@
     <div class="auth-heading"><span class="auth-mark" aria-hidden="true">P.</span><div><p class="eyebrow">ПАРЛАМЕНТ.ONLINE</p><h1>Перевірте електронну пошту</h1></div></div>
     <p>Ми надіслали лист із посиланням для підтвердження на:</p>
     <p><strong>{{ email }}</strong></p>
-    <p class="meta">Відкрийте лист і натисніть «Підтвердити пошту». Посилання діє 30 хвилин. Перевірте також папку «Спам».</p>
+    <p class="meta">Відкрийте лист, натисніть «Підтвердити пошту» та встановіть власний пароль (можна використати той самий). Посилання діє 30 хвилин. Перевірте також папку «Спам».</p>
     <form method="post" action="{% url 'accounts:resend_verification_email' %}">
       {% csrf_token %}
       <button type="submit" class="btn">Надіслати лист повторно</button>

@@ -23,12 +23,14 @@
 
   <section class="home-section">
     <div class="home-section-heading"><div><p class="eyebrow">КАЛЕНДАР</p><h2 id="home-events-title">Найближчі події</h2></div><a href="{% url 'ideas:events' %}">Усі події та архів <span aria-hidden="true">→</span></a></div>
+    {% if not can_read_events %}<div class="empty-state">Розклад подій доступний після підтвердження шкільної пошти. <a href="{% url 'accounts:login' %}?next={% url 'ideas:events' %}">Увійти</a></div>{% else %}
     {% if can_edit_events %}<div class="feed-actions"><a class="btn" href="{% url 'ideas:event_create_standalone' %}">＋ Створити подію</a></div>{% endif %}
     <div class="grid event-preview-grid">
       {% for event in events %}
         {% include 'ideas/home_event_card.html' with featured=forloop.first %}
       {% empty %}<div class="empty-state">Найближчих подій поки немає. Коли парламент опублікує новий захід, він з’явиться тут.</div>{% endfor %}
     </div>
+    {% endif %}
   </section>
 
   {% if recent_events %}
@@ -93,7 +95,7 @@
     <div class="home-list">
       {% for idea in ideas %}
         <article class="card idea-preview">
-          <div class="idea-preview-main"><h3><a href="{% url 'ideas:detail' idea.pk %}">{{ idea.title }}</a></h3><p>{{ idea.body|truncatewords:28 }}</p><div class="meta">{{ idea.author.display_name|default:'Учень' }} · {{ idea.created_at|date:'d.m.Y' }}</div></div>
+          <div class="idea-preview-main"><h3><a href="{% url 'ideas:detail' idea.pk %}">{{ idea.title }}</a></h3><p>{{ idea.body|truncatewords:28 }}</p><div class="meta">{% if user.is_authenticated %}{{ idea.author.display_name|default:'Учень' }}{% else %}Учень{% endif %} · {{ idea.created_at|date:'d.m.Y' }}</div></div>
           <div class="idea-preview-votes"><strong>{{ idea.vote_count }}</strong><span>голосів</span></div>
         </article>
       {% empty %}<div class="empty-state">Опублікованих ідей поки немає. Саме час започаткувати першу.</div>{% endfor %}

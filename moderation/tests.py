@@ -11,12 +11,14 @@ from moderation.models import ModerationEntry
 class ModeratorAccessTests(TestCase):
     def setUp(self):
         self.moderator = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='moderator@example.com',
             password='Password123',
             is_active=True,
             role=User.Role.MODERATOR,
         )
         self.student = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='student@example.com',
             password='Password123',
             is_active=True,
@@ -103,6 +105,7 @@ class ModeratorAccessTests(TestCase):
 
     def test_user_can_have_multiple_roles_at_once(self):
         user = User.objects.create_user(
+            email_verified_at=timezone.now(),
             email='student-moderator@example.com',
             password='Password123',
             is_active=True,

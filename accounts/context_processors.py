@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .models import SITE_SETTINGS_DEFAULTS, SiteSettings, validate_site_url
+from .security import primary_admin
 
 
 INSTITUTION_LINKS = {
@@ -40,6 +41,7 @@ def site_settings(request):
 
     return {
         'institution_links': institution_links,
+        'is_primary_admin': primary_admin(request.user),
         'social_links': social_links,
         'contact_email': values.get('contact_email', '').strip(),
     }

@@ -20,12 +20,8 @@ class AccountsConfig(AppConfig):
             User.objects.exclude(email__iexact=PRIMARY_ADMIN_EMAIL).filter(
                 Q(is_staff=True) | Q(is_superuser=True)
             ).update(is_staff=False, is_superuser=False)
-            User.objects.filter(email__iexact=PRIMARY_ADMIN_EMAIL).update(
-                is_active=True,
-                is_staff=True,
-                is_superuser=True,
-                role=User.Role.SECRETARY,
-            )
+            # Preserve the primary administrator's selected roles and active state.
+            # Administrator privileges are created explicitly through the server console.
 
         post_migrate.connect(
             initialise_account_defaults,

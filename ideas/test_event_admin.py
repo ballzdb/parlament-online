@@ -10,9 +10,9 @@ from .models import Event, Idea, ParliamentPost, ParliamentPhoto
 
 class EventAdministrationTests(TestCase):
     def setUp(self):
-        self.admin = User.objects.create_user(email=PRIMARY_ADMIN_EMAIL, password='TestPass123!', is_active=True)
-        self.member = User.objects.create_user(email='member-delete@khul.ukr.education', password='TestPass123!', is_active=True, role=User.Role.MEMBER)
-        self.student = User.objects.create_user(email='student-delete@khul.ukr.education', password='TestPass123!', is_active=True)
+        self.admin = User.objects.create_user(email_verified_at=timezone.now(), is_staff=True, is_superuser=True, email=PRIMARY_ADMIN_EMAIL, password='TestPass123!', is_active=True)
+        self.member = User.objects.create_user(email_verified_at=timezone.now(), email='member-delete@khul.ukr.education', password='TestPass123!', is_active=True, role=User.Role.MEMBER)
+        self.student = User.objects.create_user(email_verified_at=timezone.now(), email='student-delete@khul.ukr.education', password='TestPass123!', is_active=True)
         self.idea = Idea.objects.create(title='Ідея', body='Текст', author=self.student)
         self.past = Event.objects.create(title='Минула подія', starts_at=timezone.now()-timedelta(days=1), created_by=self.member, source_idea=self.idea)
         self.future = Event.objects.create(title='Майбутня подія', starts_at=timezone.now()+timedelta(days=1), created_by=self.member)
