@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.core.validators import EmailValidator
 
-from .models import AuditLog, Commission, CommissionMember, SiteSettings, User, validate_site_url
+from .models import AuditLog, SiteSettings, User, validate_site_url
 
 
 class SiteSettingsAdminForm(forms.ModelForm):
@@ -32,19 +32,6 @@ class UserAdmin(admin.ModelAdmin):
     list_display = ('email', 'display_name', 'roles_display', 'is_active', 'grade')
     search_fields = ('email', 'display_name')
     list_filter = ('role', 'is_active')
-
-
-@admin.register(Commission)
-class CommissionAdmin(admin.ModelAdmin):
-    list_display = ('sort_order', 'name', 'slug', 'is_hidden')
-    list_filter = ('is_hidden',)
-    prepopulated_fields = {'slug': ('name',)}
-    fields = ('name', 'slug', 'description', 'sort_order', 'is_hidden')
-
-
-@admin.register(CommissionMember)
-class CommissionMemberAdmin(admin.ModelAdmin):
-    list_display = ('commission', 'user', 'is_head')
 
 
 @admin.register(SiteSettings)

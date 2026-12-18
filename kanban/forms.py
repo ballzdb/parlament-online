@@ -3,7 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.core.validators import URLValidator
 
-from accounts.models import Commission, User
+from accounts.models import User
 from .models import KanbanCard, TaskComment
 
 
@@ -26,7 +26,7 @@ class KanbanCardForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         parliamentarians = [
             user.pk for user in User.objects.filter(is_active=True)
-            if user.has_role(User.Role.MEMBER, User.Role.COMMISSION_HEAD, User.Role.SECRETARY)
+            if user.has_role(User.Role.MEMBER, User.Role.SECRETARY)
         ]
         self.fields['assignee'].queryset = User.objects.filter(
             pk__in=parliamentarians
@@ -38,15 +38,7 @@ class KanbanCardForm(forms.ModelForm):
 
 class TaskCreateForm(KanbanCardForm):
     class Meta(KanbanCardForm.Meta):
-        fields = ['commission', 'title', 'description', 'reference_url', 'image_url', 'assignee', 'due_date']
-        labels = {**KanbanCardForm.Meta.labels, 'commission': 'Комісія'}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['commission'] = forms.ModelChoiceField(
-            queryset=Commission.objects.filter(is_hidden=False).order_by('sort_order', 'name'),
-            label='Комісія',
-        )
+        fields = ['title', 'description', 'reference_url', 'image_url', 'assignee', 'due_date']
 
 
 class TaskCommentForm(forms.ModelForm):

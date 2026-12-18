@@ -17,7 +17,7 @@ def main():
 
     set_role = subparsers.add_parser('set-role', help='Set a user role')
     set_role.add_argument('email')
-    set_role.add_argument('role', choices=['student', 'member', 'commission_head', 'secretary'])
+    set_role.add_argument('role', choices=['student', 'member', 'moderator', 'secretary'])
 
     list_users = subparsers.add_parser('list-users', help='List all users')
 

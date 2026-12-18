@@ -28,7 +28,6 @@
             {% if idea.moderation_status == 'approved' %}<span class="status-pill status-approved">Опубліковано</span>
             {% elif idea.moderation_status == 'pending' %}<span class="status-pill status-pending">На модерації</span>
             {% else %}<span class="status-pill status-rejected">Не опубліковано</span>{% endif %}
-            {% if idea.commission %}<span class="meta">{{ idea.commission.name }}</span>{% endif %}
           </div>
           <h2><a href="{% url 'ideas:detail' idea.pk %}">{{ idea.title }}</a></h2>
           <p>{{ idea.body|truncatewords:42 }}</p>

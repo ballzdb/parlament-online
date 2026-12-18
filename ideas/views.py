@@ -12,7 +12,7 @@ from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from accounts.models import AuditLog, Commission, User
+from accounts.models import AuditLog, User
 from accounts.security import consume, may_write, primary_admin, verified
 from appeals.models import Appeal
 from .forms import EventCreateForm, IdeaForm, IdeaStatusForm
@@ -22,7 +22,7 @@ from .event_media import attach_event_media
 from moderation.models import ModerationEntry
 
 
-PARLIAMENT_ROLES = (User.Role.MEMBER, User.Role.COMMISSION_HEAD, User.Role.SECRETARY)
+PARLIAMENT_ROLES = (User.Role.MEMBER, User.Role.SECRETARY)
 
 
 def can_manage_ideas(user):
@@ -30,7 +30,7 @@ def can_manage_ideas(user):
 
 
 def home(request):
-    ideas = Idea.objects.filter(moderation_status=Idea.ModerationStatus.APPROVED).select_related('commission', 'author').order_by('-created_at')[:6]
+    ideas = Idea.objects.filter(moderation_status=Idea.ModerationStatus.APPROVED).select_related('author').order_by('-created_at')[:6]
     appeals = Appeal.objects.publicly_visible().order_by('-created_at')[:5]
     now = timezone.now()
     events = recent_events = []
@@ -54,7 +54,7 @@ def home(request):
 
 
 def idea_list(request):
-    ideas = Idea.objects.select_related('commission', 'author')
+    ideas = Idea.objects.select_related('author')
     if not request.user.is_authenticated:
         ideas = ideas.filter(moderation_status=Idea.ModerationStatus.APPROVED)
     elif not can_manage_ideas(request.user):
@@ -112,7 +112,7 @@ def idea_create(request):
 
 
 def idea_detail(request, pk):
-    idea = get_object_or_404(Idea.objects.select_related('author', 'commission', 'assigned_moderator'), pk=pk)
+    idea = get_object_or_404(Idea.objects.select_related('author', 'assigned_moderator'), pk=pk)
     is_parliamentarian = may_write(request.user) and request.user.has_role(*PARLIAMENT_ROLES)
     can_delete = can_manage_ideas(request.user)
     if idea.moderation_status != Idea.ModerationStatus.APPROVED and idea.author_id != request.user.pk and not can_delete:

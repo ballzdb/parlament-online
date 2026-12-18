@@ -17,7 +17,7 @@
     <div class="record-list">
       {% for idea in ideas %}
         <article class="card record-card">
-          <div class="meta">{{ idea.created_at|date:'d.m.Y H:i' }} · {{ idea.author.display_name|default:idea.author.email }}{% if idea.commission %} · {{ idea.commission.name }}{% endif %}</div>
+          <div class="meta">{{ idea.created_at|date:'d.m.Y H:i' }} · {{ idea.author.display_name|default:idea.author.email }}</div>
           <h2 style="margin:.5rem 0;">{{ idea.title }}</h2>
           <p style="white-space:pre-line;">{{ idea.body }}</p>
           <div class="meta">Відповідальний: {% if idea.assigned_moderator %}{{ idea.assigned_moderator.display_name|default:idea.assigned_moderator.email }}{% else %}Не призначено{% endif %}</div>
@@ -72,7 +72,7 @@
     <div class="record-list">
       {% for idea in published_ideas %}
         <article class="card record-card">
-          <div class="meta">{{ idea.created_at|date:'d.m.Y H:i' }} · {{ idea.author.display_name|default:idea.author.email }}{% if idea.commission %} · {{ idea.commission.name }}{% endif %}</div>
+          <div class="meta">{{ idea.created_at|date:'d.m.Y H:i' }} · {{ idea.author.display_name|default:idea.author.email }}</div>
           <h3>{{ idea.title }}</h3>
           <p style="white-space:pre-line;">{{ idea.body }}</p>
           <div class="meta">Опубліковано: {{ idea.moderated_at|date:'d.m.Y H:i'|default:'Дата не зазначена' }} · Голосів: {{ idea.vote_count }}</div>

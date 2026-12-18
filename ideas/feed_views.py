@@ -24,7 +24,7 @@ def can_read_feed(user):
 
 def can_write_feed(user):
     return can_read_feed(user) and not user.is_temporarily_restricted and user.has_role(
-        User.Role.MEMBER, User.Role.COMMISSION_HEAD, User.Role.SECRETARY
+        User.Role.MEMBER, User.Role.SECRETARY
     )
 
 

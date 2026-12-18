@@ -1,15 +1,13 @@
 from django.utils import timezone
 from django.test import TestCase
 
-from accounts.models import Commission, User
+from accounts.models import User
 from kanban.models import KanbanCard, TaskActivity, TaskComment
 
 
 class KanbanAccessTests(TestCase):
     def setUp(self):
-        self.commission, _ = Commission.objects.get_or_create(slug='navchannia', defaults={'name': 'Навчання'})
         self.card = KanbanCard.objects.create(
-            commission=self.commission,
             title='Підготувати опитування',
             description='Опис',
             status='todo',
@@ -18,13 +16,13 @@ class KanbanAccessTests(TestCase):
     def test_student_cannot_view_parliament_task_board(self):
         student = User.objects.create_user(email_verified_at=timezone.now(), email='student@example.com', password='Password123', role=User.Role.STUDENT, is_active=True)
         self.client.force_login(student)
-        self.assertEqual(self.client.get('/kanban/navchannia/').status_code, 403)
+        self.assertEqual(self.client.get('/kanban/').status_code, 403)
         self.assertEqual(self.client.get(f'/kanban/card/{self.card.pk}/').status_code, 403)
 
     def test_member_can_view_board_with_unassigned_task(self):
         member = User.objects.create_user(email_verified_at=timezone.now(), email='member@example.com', password='Password123', role=User.Role.MEMBER, is_active=True)
         self.client.force_login(member)
-        response = self.client.get(f'/kanban/{self.commission.slug}/')
+        response = self.client.get('/kanban/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Підготувати опитування')
         self.assertContains(response, 'Не призначено')
@@ -47,7 +45,6 @@ class KanbanAccessTests(TestCase):
         member = User.objects.create_user(email_verified_at=timezone.now(), email='member@example.com', password='Password123', role=User.Role.MEMBER, is_active=True)
         self.client.force_login(member)
         response = self.client.post('/kanban/create/', {
-            'commission': self.commission.pk,
             'title': 'Організувати зустріч',
             'description': 'Підготувати план і запросити учнів.',
             'assignee': '',
@@ -56,7 +53,6 @@ class KanbanAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         task = KanbanCard.objects.get(title='Організувати зустріч')
         self.assertEqual(task.created_by, member)
-        self.assertEqual(task.commission, self.commission)
         activity = TaskActivity.objects.get(card=task, action=TaskActivity.Action.CREATED)
         self.assertEqual(activity.actor, member)
 

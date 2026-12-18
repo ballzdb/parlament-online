@@ -96,9 +96,9 @@ function getOrCreateEventForm_(props, spreadsheet) {
   form.addDateItem().setTitle('Дата проведення').setRequired(true);
   form.addMultipleChoiceItem()
     .setTitle('Хто був основним організатором?')
-    .setChoiceValues(['Учнівський парламент', 'Комісія парламенту', 'Клас / класний колектив', 'Педагог / адміністрація', 'Спільна організація', 'Інше'])
+    .setChoiceValues(['Учнівський парламент', 'Клас / класний колектив', 'Педагог / адміністрація', 'Спільна організація', 'Інше'])
     .setRequired(true);
-  form.addTextItem().setTitle('Назва комісії, класу або ім’я/посада організатора').setRequired(true);
+  form.addTextItem().setTitle('Назва класу або ім’я/посада організатора').setRequired(true);
   form.addCheckboxItem()
     .setTitle('Які класи брали участь?')
     .setChoiceValues(['5', '6', '7', '8', '9', '10', '11', 'Інші / змішані групи'])
@@ -124,7 +124,7 @@ function prepareResearchSpreadsheet_(spreadsheet) {
   if (!sheet) sheet = spreadsheet.insertSheet('Облік заходів');
 
   const headers = [
-    'Назва заходу', 'Дата', 'Організатор', 'Комісія / клас / відповідальна особа',
+    'Назва заходу', 'Дата', 'Організатор', 'Клас / відповідальна особа',
     'Класи, які брали участь', 'Кількість учасників',
     'Мета та опис', 'Результат / підсумок', 'Посилання на підтвердження', 'Джерело даних'
   ];

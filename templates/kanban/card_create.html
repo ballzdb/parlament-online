@@ -3,7 +3,7 @@
 {% block content %}
   <div class="card form-card">
     <p class="eyebrow">ДОШКА ЗАВДАНЬ</p><h1>Створити завдання</h1>
-    <p class="meta">Опишіть конкретну справу, оберіть комісію та за потреби призначте відповідального.</p>
+    <p class="meta">Опишіть конкретну справу та за потреби призначте відповідального.</p>
     <form method="post" class="form-grid">
       {% csrf_token %}
       {% for field in form %}

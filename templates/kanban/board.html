@@ -3,13 +3,8 @@
 {% block content %}
   <div class="page-heading">
     <div><p class="eyebrow">РОБОЧИЙ ПРОЦЕС</p><h1>Дошка завдань</h1><p class="meta">Поточні справи парламенту: відповідальні, терміни та перебіг виконання.</p></div>
-    {% if can_manage_tasks %}<a class="btn" href="{% url 'kanban:card_create' %}{% if commission %}?commission={{ commission.slug }}{% endif %}">＋ Створити завдання</a>{% endif %}
+    {% if can_manage_tasks %}<a class="btn" href="{% url 'kanban:card_create' %}">＋ Створити завдання</a>{% endif %}
   </div>
-  <nav class="commission-nav" aria-label="Фільтр за комісіями">
-    <a href="{% url 'kanban:board' %}" class="btn secondary {% if not commission %}active{% endif %}">Усі комісії</a>
-    {% for item in commissions %}<a href="{% url 'kanban:commission_board' item.slug %}" class="btn secondary {% if commission and commission.pk == item.pk %}active{% endif %}">{{ item.name }}</a>{% endfor %}
-  </nav>
-  {% if commission %}<h2 class="kanban-title">{{ commission.name }}</h2>{% endif %}
   <div class="grid kanban-grid">
     {% for column in columns %}
       <section class="card kanban-column" aria-label="{{ column.label }}">
@@ -20,7 +15,7 @@
             {% if card.image_url %}<a class="event-media-caption" href="{{ card.image_url }}" target="_blank" rel="noopener noreferrer nofollow">Відкрити зовнішнє зображення ↗</a>{% endif %}
             <p>{{ card.description|default:'Опис поки не додано'|truncatechars:150 }}</p>
             {% if card.reference_url %}<a href="{{ card.reference_url }}" target="_blank" rel="noopener noreferrer">Матеріали ↗</a>{% endif %}
-            <div class="task-meta"><span>Комісія: {{ card.commission.name }}</span><span>Відповідальний: {% if card.assignee %}{{ card.assignee.display_name|default:card.assignee.email }}{% else %}Не призначено{% endif %}</span>{% if card.due_date %}<span>До: {{ card.due_date|date:'d.m.Y' }}</span>{% endif %}</div>
+            <div class="task-meta"><span>Відповідальний: {% if card.assignee %}{{ card.assignee.display_name|default:card.assignee.email }}{% else %}Не призначено{% endif %}</span>{% if card.due_date %}<span>До: {{ card.due_date|date:'d.m.Y' }}</span>{% endif %}</div>
             <div class="task-footer"><span>{{ card.comments.count }} коментар(ів)</span>{% if card.created_by %}<span>Створив: {{ card.created_by.display_name|default:card.created_by.email }}</span>{% endif %}</div>
             {% if can_manage_tasks %}<a class="task-edit" href="{% url 'kanban:card_edit' card.pk %}">Змінити завдання</a>{% endif %}
           </article>
@@ -29,8 +24,7 @@
     {% endfor %}
   </div>
   <style>
-    .commission-nav{display:flex;flex-wrap:wrap;gap:.55rem;margin:0 0 1.2rem}.commission-nav .btn{margin:0}.commission-nav .active{background:var(--accent);color:#fff;border-color:var(--accent)}
-    .kanban-title{margin:1rem 0}.kanban-grid{align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:1rem}
+    .kanban-grid{align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:1rem}
     .kanban-column{padding:1rem;min-width:0;background:var(--soft)}.kanban-column-heading{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding-bottom:.7rem;border-bottom:1px solid var(--border);margin-bottom:.8rem}.kanban-column-heading h3{margin:0}
     .kanban-count{font-size:.82rem;color:var(--muted);font-weight:700;background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:.15rem .55rem}
     .kanban-card{padding:1rem;margin:.65rem 0;background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.035)}.task-title{display:block;font-weight:750;font-size:1.02rem;line-height:1.4;overflow-wrap:anywhere}.kanban-card p{font-size:.92rem;line-height:1.55;white-space:pre-line;color:var(--muted)}

@@ -16,7 +16,7 @@ from .models import ModerationEntry
 from .forms import IdeaRejectionForm, REJECTION_CATEGORIES, TemporaryRestrictionForm
 
 
-MODERATOR_ROLES = (User.Role.SECRETARY, User.Role.COMMISSION_HEAD, User.Role.MODERATOR)
+MODERATOR_ROLES = (User.Role.SECRETARY, User.Role.MODERATOR)
 REJECTION_CATEGORY_LABELS = dict(REJECTION_CATEGORIES)
 
 
@@ -44,10 +44,8 @@ def record_moderation_event(idea, actor, action, reason='', category='', assigne
 
 
 def can_moderate_idea(user, idea):
-    """Global moderators and secretaries can manage all ideas; commission heads only assigned ones."""
-    if user.has_role(User.Role.SECRETARY, User.Role.MODERATOR):
-        return True
-    return user.has_role(User.Role.COMMISSION_HEAD) and idea.assigned_moderator_id == user.pk
+    """Only moderators and secretaries may moderate ideas."""
+    return user.has_role(User.Role.SECRETARY, User.Role.MODERATOR)
 
 
 @login_required
@@ -55,10 +53,10 @@ def can_moderate_idea(user, idea):
 def moderation_queue(request):
     pending_ideas = Idea.objects.filter(
         moderation_status=Idea.ModerationStatus.PENDING
-    ).select_related('author', 'commission', 'assigned_moderator').order_by('created_at')
+    ).select_related('author', 'assigned_moderator').order_by('created_at')
     published_ideas = Idea.objects.filter(
         moderation_status=Idea.ModerationStatus.APPROVED
-    ).select_related('author', 'commission', 'assigned_moderator').order_by('-moderated_at', '-created_at')[:30]
+    ).select_related('author', 'assigned_moderator').order_by('-moderated_at', '-created_at')[:30]
     moderators = [
         user for user in User.objects.filter(is_active=True).order_by('display_name', 'email')
         if user.has_role(*MODERATOR_ROLES)

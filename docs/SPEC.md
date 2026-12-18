@@ -24,18 +24,17 @@ If something is ambiguous, choose a sensible default and write it in docs/DECISI
 
 ### Phase 1: Foundation
 - Django project (settings module reading env vars), apps: accounts, kanban, ideas, appeals, support, moderation, analytics.
-- Custom user model with unique case-insensitive email as login. Role field with 4 levels: student, member, commission_head, secretary. Enforce permissions on the BACKEND (mixins/decorators), never only in templates.
+- Custom user model with unique case-insensitive email as login. Role field with four roles: student, member, moderator, secretary. Enforce permissions on the BACKEND (mixins/decorators), never only in templates.
 - Registration requires the configured school email domain, password, display name, and class. A six-digit email code must be confirmed before the account is activated; codes expire after 10 minutes and resend attempts are rate-limited. A secretary issues temporary passwords for resets.
-- Commissions are a database model (admin can add more). Seed command creates: "Навчання", "Порядок", "Дозвілля". Also a command that creates demo data.
 - Base layout, responsive navigation, home page explaining what the parliament does and showing latest public ideas and appeal statuses.
 
 ### Phase 2: Parliament workspace
-- Kanban per commission: columns To do / In progress / Done. Cards have title, description, assignee (a member), deadline. Move cards between columns. Only members and above can edit. Students get a read-only view (transparency). Commission hub page per commission.
-- Ideas incubator: students submit ideas (title, description, commission/category). List with sorting by votes and date. ONE vote per user per idea, enforced by a database unique constraint. Status lifecycle: submitted -> under review -> in progress -> done / rejected (with reason). Members change statuses. When done, a public completion report text is shown.
+- Unified Kanban board: columns To do / In progress / Done. Cards have title, description, assignee (a member), deadline. Move cards between columns. Only members and above can edit. Access is limited to parliamentarians and secretaries.
+- Ideas incubator: students submit ideas (title, description). List with sorting by votes and date. ONE vote per user per idea, enforced by a database unique constraint. Status lifecycle: submitted -> under review -> in progress -> done / rejected (with reason). Members change statuses. When done, a public completion report text is shown.
 
 ### Phase 3: Communication
 - Appeals wall (complaints and proposals): author sends an appeal, statuses new / in progress / resolved, official response from parliament. The author sees and tracks their own appeals. Public wall entries do NOT show the author's name, but parliament always sees the author.
-- Direct line: private message thread between a student and parliament leaders (commission_head, secretary). Only participants can read it.
+- Direct line: private message thread between a student and parliament leaders (secretary). Only participants can read it.
 
 ### Phase 4: AI features (Anthropic Python SDK)
 - Moderation: before publishing ideas, comments and appeals, send the text to the Claude API and request a structured JSON verdict (insults, spam, profanity in Ukrainian/Russian/English, inappropriate content). Flagged items go to a manual review queue for the secretary. If ANTHROPIC_API_KEY is missing, use a simple local keyword filter. If the API call fails, put the item in the manual review queue.
@@ -43,7 +42,7 @@ If something is ambiguous, choose a sensible default and write it in docs/DECISI
 
 ### Phase 5: Analytics, quality, docs
 - EventLog model (user, action type, related object, timestamp) recording registrations, logins, votes, ideas, appeals, card moves and status changes. I will use it for a before/after engagement study.
-- Dashboard for members and above: counts of ideas, votes and appeals by status, active users per week, activity per commission, funnel idea -> voted -> in progress -> done. CSV export of event log and stats with anonymised user IDs (no emails).
+- Dashboard for members and above: counts of ideas, votes and appeals by status, active users per week, funnel idea -> voted -> in progress -> done. CSV export of event log and stats with anonymised user IDs (no emails).
 - Tests: role access matrix, vote uniqueness, registration confirmation flow, moderation fallback (mock the API), appeal privacy.
 - Security pass: CSRF, permission check in every view, output escaping, rate limit on login and registration, secure cookie settings when DEBUG=False.
 - README (Windows and Linux setup, env vars, running tests, structure, roles), MIT LICENSE, short CONTRIBUTING, deployment notes (do not deploy).

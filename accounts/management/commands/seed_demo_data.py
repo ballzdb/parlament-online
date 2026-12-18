@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.core.management.base import BaseCommand
 
-from accounts.models import Commission, User
+from accounts.models import User
 from ideas.models import Idea
 
 
@@ -11,9 +11,6 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         self.stdout.write('Creating demo data...')
-        commission = Commission.objects.first() or Commission.objects.create(
-            name='Навчання', slug='navchannia', description='Demo commission.'
-        )
         student, _ = User.objects.get_or_create(
             email='student@example.com',
             defaults={'display_name': 'Студент', 'role': User.Role.STUDENT, 'is_active': True},
@@ -26,7 +23,6 @@ class Command(BaseCommand):
             defaults={
                 'body': 'Запропоновано провести онлайн-форум для обговорення навчальних питань.',
                 'author': student,
-                'commission': commission,
                 'status': Idea.Status.SUBMITTED,
             },
         )

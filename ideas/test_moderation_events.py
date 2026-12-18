@@ -23,7 +23,7 @@ class IdeaModerationWorkflowTests(TestCase):
         self.moderator = User.objects.create_user(
             email_verified_at=timezone.now(),
             email='moderator@khul.ukr.education', password='Password123',
-            display_name='Модератор', role=User.Role.COMMISSION_HEAD, is_active=True,
+            display_name='Модератор', role=User.Role.MODERATOR, is_active=True,
         )
 
     def test_new_idea_waits_for_moderation_and_is_hidden_from_public(self):
@@ -66,12 +66,12 @@ class IdeaModerationWorkflowTests(TestCase):
         self.assertContains(response, 'Не призначено')
         self.assertContains(response, 'Недостатньо інформації для розгляду')
 
-    def test_unassigned_moderator_cannot_approve(self):
+    def test_regular_member_cannot_approve(self):
         idea = Idea.objects.create(title='Ініціатива', body='Опис', author=self.student)
         other = User.objects.create_user(
             email_verified_at=timezone.now(),
             email='other@khul.ukr.education', password='Password123',
-            role=User.Role.COMMISSION_HEAD, is_active=True,
+            role=User.Role.MEMBER, is_active=True,
         )
         self.client.force_login(other)
         self.assertEqual(self.client.post(f'/moderation/idea/{idea.pk}/', {'action': 'approve'}).status_code, 403)
@@ -197,7 +197,6 @@ class TemporaryRestrictionTests(TestCase):
         response = self.client.post('/ideas/create/', {
             'title': 'Нова ідея',
             'body': 'Хочу запропонувати нову ініціативу.',
-            'commission': '',
         })
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Idea.objects.filter(title='Нова ідея').exists())
