@@ -5,8 +5,8 @@ from .models import Idea, IdeaVote
 
 @admin.register(Idea)
 class IdeaAdmin(admin.ModelAdmin):
-    list_display = ('title', 'status', 'author', 'commission', 'vote_count')
-    list_filter = ('status', 'commission')
+    list_display = ('title', 'status', 'author', 'vote_count')
+    list_filter = ('status',)
     search_fields = ('title', 'body')
 
 

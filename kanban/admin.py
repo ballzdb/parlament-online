@@ -11,8 +11,8 @@ class TaskCommentInline(admin.TabularInline):
 
 @admin.register(KanbanCard)
 class KanbanCardAdmin(admin.ModelAdmin):
-    list_display = ('title', 'commission', 'status', 'assignee', 'created_by', 'due_date', 'updated_at')
-    list_filter = ('status', 'commission')
+    list_display = ('title', 'status', 'assignee', 'created_by', 'due_date', 'updated_at')
+    list_filter = ('status',)
     search_fields = ('title', 'description')
     inlines = (TaskCommentInline,)
 

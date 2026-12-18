@@ -27,7 +27,6 @@ class Idea(models.Model):
     moderated_at = models.DateTimeField(null=True, blank=True)
     status_reason = models.TextField(blank=True)
     completion_report = models.TextField(blank=True)
-    commission = models.ForeignKey('accounts.Commission', on_delete=models.SET_NULL, null=True, blank=True, related_name='ideas')
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='ideas')
     vote_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)

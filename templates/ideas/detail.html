@@ -7,7 +7,6 @@
       {% if idea.moderation_status == 'approved' %}<span class="status-pill status-approved">Опубліковано</span>
       {% elif idea.moderation_status == 'pending' %}<span class="status-pill status-pending">Очікує модерації</span>
       {% else %}<span class="status-pill status-rejected">Відхилено</span>{% endif %}
-      {% if idea.commission %}<span class="meta">{{ idea.commission.name }}</span>{% endif %}
     </div>
     <h1>{{ idea.title }}</h1>
     <div class="meta detail-meta">Автор: {% if user.is_authenticated %}{{ idea.author.display_name|default:'Учень' }}{% else %}Учень{% endif %} <span aria-hidden="true">·</span> Подано {{ idea.created_at|date:'d.m.Y о H:i' }}</div>
@@ -22,7 +21,6 @@
     <section class="idea-description"><h2>Суть пропозиції</h2><p>{{ idea.body }}</p></section>
 
     <section class="idea-facts" aria-label="Інформація про ідею">
-      <div><span>Комісія</span><strong>{{ idea.commission|default:'Не визначено' }}</strong></div>
       <div><span>Статус виконання</span><strong>{{ idea.get_status_display }}</strong></div>
       <div><span>Підтримка учнів</span><strong>{{ idea.vote_count }} голосів</strong></div>
     </section>

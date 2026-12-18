@@ -38,7 +38,6 @@
 - `student` — учень;
 - `member` — парламентарій;
 - `moderator` — модератор ідей;
-- `commission_head` — голова комісії;
 - `secretary` — секретар.
 
 Права перевіряються на сервері. Призначення службових ролей виконує адміністратор. Наявність кількох ролей не надає автоматично прав адміністратора.
@@ -58,11 +57,10 @@
    ```
 
 4. Створіть файл `.env` на основі `.env.example` та налаштуйте локальні значення.
-5. Застосуйте міграції й додайте початкові комісії:
+5. Застосуйте міграції:
 
    ```powershell
    python manage.py migrate
-   python manage.py seed_commissions
    ```
 
 6. Запустіть сервер:
@@ -79,7 +77,6 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.example .env
 python manage.py migrate
-python manage.py seed_commissions
 python manage.py runserver
 ```
 
@@ -88,7 +85,6 @@ python manage.py runserver
 ## Команди адміністрування
 
 - `python manage.py create_secretary`
-- `python manage.py seed_commissions`
 - `python manage.py seed_demo_data`
 
 ## Тестування
@@ -115,7 +111,7 @@ gunicorn config.wsgi:application
 bash build.sh
 ```
 
-Сценарій збірки встановлює залежності, збирає статичні файли, застосовує міграції та створює початкові записи комісій.
+Сценарій збірки встановлює залежності, збирає статичні файли, застосовує міграції.
 
 Для production потрібно налаштувати щонайменше `SECRET_KEY`, `DEBUG=False`, `ENV=prod`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` і `DATABASE_URL`. Секрети не можна зберігати в репозиторії або передавати в публічних повідомленнях.
 

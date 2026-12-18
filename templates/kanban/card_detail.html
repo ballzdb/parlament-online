@@ -2,7 +2,7 @@
 {% block title %}{{ card.title }} | Дошка завдань{% endblock %}
 {% block content %}
   <article class="card detail-card task-detail">
-    <p class="eyebrow">ЗАВДАННЯ · {{ card.commission.name }}</p>
+    <p class="eyebrow">ЗАВДАННЯ</p>
     <h1>{{ card.title }}</h1>
     <div class="task-facts">
       <div><span>Статус</span><strong>{{ card.get_status_display }}</strong></div>

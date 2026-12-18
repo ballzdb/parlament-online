@@ -5,47 +5,39 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 
-from accounts.models import Commission, User
+from accounts.models import User
 from app.permissions import requires_roles
 from .forms import KanbanCardForm, TaskCommentForm, TaskCreateForm
 from .models import KanbanCard, TaskActivity
 
 
-PARLIAMENT_ROLES = (User.Role.MEMBER, User.Role.COMMISSION_HEAD, User.Role.SECRETARY)
+PARLIAMENT_ROLES = (User.Role.MEMBER, User.Role.SECRETARY)
 
 
 @login_required
 @requires_roles(*PARLIAMENT_ROLES)
-def board_list(request, slug=None):
-    commission = None
-    if slug:
-        commission = get_object_or_404(Commission, slug=slug, is_hidden=False)
-        cards = KanbanCard.objects.filter(commission=commission)
-    else:
-        cards = KanbanCard.objects.filter(commission__is_hidden=False)
-
-    cards = list(cards.select_related('commission', 'assignee', 'created_by').prefetch_related('comments').order_by('commission__sort_order', 'position', 'created_at'))
+def board_list(request):
+    cards = list(KanbanCard.objects.select_related('assignee', 'created_by').prefetch_related('comments').order_by('position', 'created_at', 'pk'))
     status_columns = [('todo', 'До виконання'), ('in_progress', 'У роботі'), ('done', 'Виконано')]
     columns = [
         {'key': key, 'label': label, 'cards': [card for card in cards if card.status == key]}
         for key, label in status_columns
     ]
-    commissions = Commission.objects.filter(is_hidden=False).order_by('sort_order', 'name')
     return render(request, 'kanban/board.html', {
         'columns': columns,
-        'commission': commission,
-        'commissions': commissions,
         'can_manage_tasks': request.user.is_authenticated and request.user.has_role(*PARLIAMENT_ROLES),
     })
 
 
 @login_required
 @requires_roles(*PARLIAMENT_ROLES)
+def legacy_board(request, slug):
+    return redirect('kanban:board')
+
+
+@login_required
+@requires_roles(*PARLIAMENT_ROLES)
 def card_create(request):
-    initial = {}
-    slug = request.GET.get('commission')
-    if slug:
-        initial['commission'] = get_object_or_404(Commission, slug=slug, is_hidden=False)
     if request.method == 'POST':
         form = TaskCreateForm(request.POST)
         if form.is_valid():
@@ -56,7 +48,7 @@ def card_create(request):
             messages.success(request, 'Завдання додано до дошки.')
             return redirect('kanban:card_detail', pk=card.pk)
     else:
-        form = TaskCreateForm(initial=initial)
+        form = TaskCreateForm()
     return render(request, 'kanban/card_create.html', {'form': form})
 
 
@@ -64,7 +56,7 @@ def card_create(request):
 @requires_roles(*PARLIAMENT_ROLES)
 def card_detail(request, pk):
     card = get_object_or_404(
-        KanbanCard.objects.select_related('commission', 'assignee', 'created_by').prefetch_related('comments__author', 'activities__actor'),
+        KanbanCard.objects.select_related('assignee', 'created_by').prefetch_related('comments__author', 'activities__actor'),
         pk=pk,
     )
     can_manage_tasks = request.user.has_role(*PARLIAMENT_ROLES)

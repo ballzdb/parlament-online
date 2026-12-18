@@ -9,9 +9,8 @@
    `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
 4. Install dependencies:
    `python -m pip install -r requirements.txt`
-5. Create the local database and seed commissions:
+5. Create the local database:
    `python manage.py migrate`
-   `python manage.py seed_commissions`
 6. Start the app:
    `python manage.py runserver 127.0.0.1:8000`
 7. Open `http://127.0.0.1:8000/` in the browser.

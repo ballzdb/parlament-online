@@ -10,7 +10,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Commission, PRIMARY_ADMIN_EMAIL, User
+from accounts.models import SiteSettings, PRIMARY_ADMIN_EMAIL, User
 from accounts.security import consume
 from appeals.models import Appeal
 from ideas.models import Event, Idea, ParliamentPhoto, ParliamentPost
@@ -101,19 +101,19 @@ class ReleaseSecurityTests(TestCase):
         self.idea.refresh_from_db()
         self.assertNotEqual(self.idea.status,Idea.Status.DONE)
 
-    def test_self_assigned_roles_and_commission_settings_survive_migrate(self):
+    def test_self_assigned_roles_and_site_settings_survive_migrate(self):
         self.client.force_login(self.admin)
         self.client.post(reverse('accounts:role_management'),{'user_id':self.admin.pk,'roles':[User.Role.STUDENT,User.Role.MODERATOR]})
-        commission=Commission.objects.first()
-        commission.is_hidden=True
-        commission.save(update_fields=['is_hidden'])
+        setting=SiteSettings.objects.get(key='instagram_url')
+        setting.value='https://www.instagram.com/example'
+        setting.save(update_fields=['value'])
         post_migrate.send(sender=apps.get_app_config('accounts'),app_config=apps.get_app_config('accounts'),using='default')
         self.admin.refresh_from_db()
-        commission.refresh_from_db()
+        setting.refresh_from_db()
         self.assertEqual(self.admin.role,User.Role.STUDENT)
         self.assertEqual(self.admin.additional_roles,[User.Role.MODERATOR])
         self.assertTrue(self.admin.is_superuser)
-        self.assertTrue(commission.is_hidden)
+        self.assertEqual(setting.value,'https://www.instagram.com/example')
 
     def test_public_appeals_require_explicit_review_and_private_cannot_be_published(self):
         self.client.force_login(self.student)

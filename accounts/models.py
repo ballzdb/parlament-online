@@ -34,7 +34,6 @@ class User(AbstractUser):
         STUDENT = 'student', 'Студент'
         MEMBER = 'member', 'Парламентарій'
         MODERATOR = 'moderator', 'Модератор'
-        COMMISSION_HEAD = 'commission_head', 'Голова комісії'
         SECRETARY = 'secretary', 'Секретар'
 
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.STUDENT)
@@ -74,11 +73,7 @@ class User(AbstractUser):
 
     @property
     def is_member(self) -> bool:
-        return self.has_role(self.Role.MEMBER, self.Role.COMMISSION_HEAD, self.Role.SECRETARY)
-
-    @property
-    def is_commission_head(self) -> bool:
-        return self.has_role(self.Role.COMMISSION_HEAD, self.Role.SECRETARY)
+        return self.has_role(self.Role.MEMBER, self.Role.SECRETARY)
 
     @property
     def is_secretary(self) -> bool:
@@ -90,59 +85,11 @@ class User(AbstractUser):
 
     @property
     def is_parliamentarian(self) -> bool:
-        return self.has_role(self.Role.MEMBER, self.Role.COMMISSION_HEAD, self.Role.SECRETARY)
+        return self.has_role(self.Role.MEMBER, self.Role.SECRETARY)
 
     def requires_roles(self, *roles):
         return self.has_role(*roles)
 
-
-class Commission(models.Model):
-    name = models.CharField(max_length=120, unique=True)
-    slug = models.SlugField(max_length=80, unique=True)
-    description = models.TextField(blank=True)
-    sort_order = models.PositiveIntegerField(default=0)
-    is_hidden = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ['sort_order', 'name']
-
-    def __str__(self) -> str:
-        return self.name
-
-
-def seed_default_commissions():
-    try:
-        from django.db import OperationalError
-        defaults = [
-            ('Навчання', 'navchannia', 'Навчальна та освітня робота.'),
-            ('Порядок', 'poryadok', 'Порядок, дисципліна та життя школи.'),
-            ('Дозвілля', 'dozvillia', 'Масові заходи та дозвілля.'),
-            ('Комісія 4', 'komisiya-4', 'Комісія 4.'),
-            ('Комісія 5', 'komisiya-5', 'Комісія 5.'),
-        ]
-        for index, (name, slug, description) in enumerate(defaults):
-            commission, created = Commission.objects.get_or_create(
-                slug=slug,
-                defaults={'name': name, 'description': description, 'sort_order': index, 'is_hidden': False},
-            )
-    except Exception:
-        return
-
-
-class CommissionMember(models.Model):
-    commission = models.ForeignKey(Commission, on_delete=models.CASCADE, related_name='memberships')
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='commission_memberships')
-    is_head = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        unique_together = ('commission', 'user')
-
-    def __str__(self) -> str:
-        return f'{self.user.email} @ {self.commission.name}'
 
 
 class SiteSettings(models.Model):

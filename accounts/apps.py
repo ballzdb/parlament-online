@@ -11,11 +11,9 @@ class AccountsConfig(AppConfig):
             PRIMARY_ADMIN_EMAIL,
             User,
             ensure_default_site_settings,
-            seed_default_commissions,
         )
 
         def initialise_account_defaults(sender, **kwargs):
-            seed_default_commissions()
             ensure_default_site_settings()
             User.objects.exclude(email__iexact=PRIMARY_ADMIN_EMAIL).filter(
                 Q(is_staff=True) | Q(is_superuser=True)

@@ -10,7 +10,6 @@ class KanbanCard(models.Model):
         IN_PROGRESS = 'in_progress', 'У роботі'
         DONE = 'done', 'Готово'
 
-    commission = models.ForeignKey('accounts.Commission', on_delete=models.CASCADE, related_name='cards')
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     reference_url = models.URLField(blank=True)

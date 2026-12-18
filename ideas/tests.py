@@ -4,20 +4,18 @@ from django.db import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
 
-from accounts.models import Commission, User
+from accounts.models import User
 from ideas.models import Event, Idea, IdeaVote
 from moderation.models import ModerationEntry
 
 
 class IdeaVoteTests(TestCase):
     def setUp(self):
-        self.commission, _ = Commission.objects.get_or_create(slug='navchannia', defaults={'name': 'Навчання'})
         self.user = User.objects.create_user(email_verified_at=timezone.now(), email='user@example.com', password='Password123', display_name='Користувач', is_active=True)
         self.idea = Idea.objects.create(
             title='Відкрити асинхронний клуб',
             body='Мета — зібрати учнів...',
             author=self.user,
-            commission=self.commission,
             moderation_status=Idea.ModerationStatus.APPROVED,
         )
 

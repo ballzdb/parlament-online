@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from django.core import mail
 
-from .models import AuditLog, Commission, SiteSettings, User, ensure_default_site_settings, get_institution_links, get_public_social_links
+from .models import AuditLog, SiteSettings, User, ensure_default_site_settings, get_institution_links, get_public_social_links
 from .utils import is_allowed_email
 
 
@@ -173,15 +173,7 @@ class AccountFlowTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
 
-class CommissionAndSettingsTests(TestCase):
-    def test_default_commissions_are_seeded_idempotently(self):
-        Commission.objects.all().delete()
-        call_command('seed_commissions')
-        first_count = Commission.objects.count()
-        call_command('seed_commissions')
-        self.assertEqual(Commission.objects.count(), first_count)
-        self.assertEqual(list(Commission.objects.values_list('name', flat=True)[:3]), ['Навчання', 'Порядок', 'Дозвілля'])
-
+class SiteSettingsTests(TestCase):
     def test_site_settings_hide_empty_and_validate_links(self):
         SiteSettings.objects.update_or_create(key='instagram_url', defaults={'value': 'https://instagram.com/parlament'})
         SiteSettings.objects.update_or_create(key='telegram_url', defaults={'value': 'http://bad.example'})

@@ -91,10 +91,13 @@ jobs:
         run: python manage.py collectstatic --noinput
       - name: PostgreSQL regression tests
         run: python manage.py test
-      - name: Prepare empty synthetic database
+      - name: Verify populated legacy database migration
+        env:
+          VERIFY_SYNTHETIC_MIGRATION: "1"
         run: |
+          python scripts/verify_unified_migration.py
           python manage.py migrate --noinput
-          python manage.py seed_commissions
+          python manage.py flush --noinput
       - name: Authenticated load and concurrent voting
         env:
           ENV: ci-load
