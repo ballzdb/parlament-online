@@ -42,6 +42,41 @@ class StandaloneEventTests(TestCase):
         self.assertContains(self.client.get(reverse('home')), event.title)
         self.assertTrue(AuditLog.objects.filter(action='event_created', user=self.member).exists())
 
+    def test_member_creates_past_event_in_archive_and_home(self):
+        self.client.force_login(self.member)
+        past_date = timezone.localtime(timezone.now() - timedelta(days=30)).replace(second=0, microsecond=0)
+        payload = dict(self.payload, starts_at=past_date.strftime('%Y-%m-%dT%H:%M'),
+                       title='Проведений захід', outcome='Звіт про захід', participant_count=15)
+        response = self.client.post(self.url, payload)
+        event = Event.objects.get()
+        self.assertRedirects(response, reverse('ideas:event_detail', args=[event.pk]))
+        self.assertEqual(event.starts_at, past_date)
+        self.assertEqual(event.outcome, payload['outcome'])
+        self.assertEqual(event.participant_count, 15)
+        self.assertTrue(AuditLog.objects.filter(action='event_created', user=self.member).exists())
+        archive = self.client.get(reverse('ideas:events'))
+        self.assertIn(event, list(archive.context['past_events']))
+        self.assertNotIn(event, list(archive.context['upcoming_events']))
+        self.assertContains(archive, event.title)
+        home = self.client.get(reverse('home'))
+        self.assertIn(event, list(home.context['recent_events']))
+        self.assertNotIn(event, list(home.context['events']))
+        self.assertContains(home, event.title)
+        self.assertContains(self.client.get(reverse('ideas:event_detail', args=[event.pk])), 'Додати фото')
+
+    def test_member_creates_past_event_from_approved_idea(self):
+        self.client.force_login(self.member)
+        idea = Idea.objects.create(title='Ідея', body='Опис', author=self.student,
+                                   moderation_status=Idea.ModerationStatus.APPROVED)
+        past_date = timezone.localtime(timezone.now() - timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
+        response = self.client.post(reverse('ideas:event_create', args=[idea.pk]),
+                                    dict(self.payload, starts_at=past_date))
+        event = Event.objects.get()
+        self.assertEqual(event.source_idea, idea)
+        self.assertLess(event.starts_at, timezone.now())
+        self.assertRedirects(response, reverse('ideas:detail', args=[idea.pk]))
+        self.assertIn(event, list(self.client.get(reverse('ideas:events')).context['past_events']))
+
     def test_primary_admin_can_create_without_parliament_role(self):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.post(self.url, self.payload).status_code, 302)
@@ -65,8 +100,8 @@ class StandaloneEventTests(TestCase):
 
     def test_invalid_form_and_csrf(self):
         self.client.force_login(self.member)
-        data = dict(self.payload, starts_at=timezone.localtime(timezone.now()-timedelta(days=1)).strftime('%Y-%m-%dT%H:%M'))
-        self.assertContains(self.client.post(self.url, data), 'мають бути в майбутньому')
+        for invalid_date in ('', 'not-a-date', '2026-02-30T12:00'):
+            self.assertContains(self.client.post(self.url, dict(self.payload, starts_at=invalid_date)), 'errorlist')
         self.assertContains(self.client.post(self.url, dict(self.payload, title='')), 'errorlist')
         self.assertFalse(Event.objects.exists())
         client = Client(enforce_csrf_checks=True)
