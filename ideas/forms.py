@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from django import forms
 from django.core.validators import URLValidator
-from django.utils import timezone
 
 from .models import Event, Idea
 
@@ -58,14 +57,9 @@ class EventCreateForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['starts_at'].input_formats = ['%Y-%m-%dT%H:%M']
+        self.fields['starts_at'].help_text = 'Можна вказати будь-яку дату: проведені події автоматично потраплять до архіву.'
         self.fields['participant_count'].required = False
         self.fields['participating_classes'].required = False
         self.fields['outcome'].required = False
         self.fields['reference_url'] = forms.URLField(required=False, label='Посилання на деталі або реєстрацію', validators=[URLValidator(schemes=['https'])], widget=forms.URLInput(attrs={'placeholder': 'https://...'}))
         self.fields['image_url'] = forms.URLField(required=False, label='Посилання на зображення (HTTPS)', validators=[URLValidator(schemes=['https'])], widget=forms.URLInput(attrs={'placeholder': 'https://...'}))
-
-    def clean_starts_at(self):
-        value = self.cleaned_data['starts_at']
-        if not self.instance.pk and value <= timezone.now():
-            raise forms.ValidationError('Дата та час нової події мають бути в майбутньому.')
-        return value

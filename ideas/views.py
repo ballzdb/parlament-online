@@ -185,7 +185,10 @@ def event_create(request, pk=None):
                 event.save()
                 AuditLog.objects.create(action='event_created', user=request.user,
                                         details=f'event_id={event.pk}')
-            messages.success(request, 'Подію створено. Вона з’явиться в календарі та архіві.')
+            if event.starts_at < timezone.now():
+                messages.success(request, 'Подію створено та додано до архіву.')
+            else:
+                messages.success(request, 'Подію створено та додано до найближчих заходів.')
             if idea is not None:
                 return redirect('ideas:detail', pk=idea.pk)
             return redirect('ideas:event_detail', pk=event.pk)
